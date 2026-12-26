@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | [0001 — 将登录初始化与管理面板分开](0001-native-core.md) | 0.1.0 | |
 | [0002 — 便携面板与当前用户的登录任务](0002-portable-panel.md) | 0.1.0 | |
-| [0003 — 安装版、WinGet 与手动更新检查](0003-distribution.md) | Unreleased | |
+| [0003 — 安装版、WinGet 与手动更新检查](0003-distribution.md) | 0.2.0 | |
 
 ## 新建决策
 

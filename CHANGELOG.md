@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-26
+
+PinyinPatch 0.2.0 支持当前用户安装、便携使用和手动检查更新。适用于 Windows 11 x64 和新版微软拼音。
+
+### 下载与使用
+
+| 文件 | 用途 |
+| --- | --- |
+| `PinyinPatch-Setup-v0.2.0-win-x64.exe` | 简体中文安装包，从开始菜单启动。无需管理员权限，不自动开启登录任务 |
+| `PinyinPatch-v0.2.0-win-x64.zip` | 完整便携版，解压后打开 `PinyinPatch.exe` |
+| `PinyinPatch.Core-v0.2.0-win-x64.zip` | 独立 Core，适合只需手动执行或脚本调用的用户 |
+
+安装程序和应用均未签名。请对照 `SHA256SUMS.txt` 核对下载文件。Windows 若提示“无法验证发布者”，请先取消并核实来源。保持勾选“打开此文件前总是询问”时，点击“运行”仅同意本次。[查看安全提示说明](https://github.com/yiming564/PinyinPatch/blob/v0.2.0/docs/troubleshooting.md#每次打开都提示无法验证发布者)。
+
 ### 新增
 
 - 提供 Windows 11 x64 简体中文安装程序。仅为当前用户安装，可从开始菜单打开、从系统设置卸载。升级保留已有的登录任务。
