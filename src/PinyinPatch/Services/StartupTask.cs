@@ -54,11 +54,17 @@ internal sealed class StartupTask
 
     public StartupState Read() => ReadFrom(OpenFolder());
 
-    public StartupState SetEnabled(bool enabled)
+    public StartupState SetEnabled(bool enabled, string? switchFrom = null)
     {
         dynamic folder = OpenFolder();
         StartupState state = ReadFrom(folder);
-        if (!state.CanChange) return state;
+        // An install and a portable copy share the same task. Require the exact path the user saw.
+        if (switchFrom is not null)
+        {
+            if (!enabled || state.Health != TaskHealth.OtherCopy ||
+                !switchFrom.Equals(state.RegisteredCore, StringComparison.OrdinalIgnoreCase)) return state;
+        }
+        else if (!state.CanChange) return state;
         if (enabled)
         {
             if (!File.Exists(command)) throw new FileNotFoundException("Core not found.", command);

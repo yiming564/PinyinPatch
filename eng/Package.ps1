@@ -89,4 +89,10 @@ $checksums = @(
     New-Distribution 'PinyinPatch' ($baseFiles + @('PinyinPatch.exe', 'THIRD-PARTY-NOTICES.txt'))
     New-Distribution 'PinyinPatch.Core' $baseFiles
 )
+if ($version -ne 'Unreleased') {
+    $installer = & "$PSScriptRoot/New-Installer.ps1" -Version $version
+    $digest = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
+    $checksums += "$($digest.ToLowerInvariant())  $([Path]::GetFileName($installer))"
+}
 Set-Content -LiteralPath "$packages/SHA256SUMS.txt" -Value $checksums -Encoding ascii
+if ($version -ne 'Unreleased') { & "$PSScriptRoot/New-WinGetManifest.ps1" -PackageDirectory $packages }

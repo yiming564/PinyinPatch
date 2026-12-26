@@ -7,12 +7,14 @@
 - Visual Studio 2026 或相应 Build Tools，安装“使用 C++ 的桌面开发”、x64 MSVC 工具和 Windows SDK **10.0.26100.0**。本机构建使用 v145，项目选择本机默认工具集，要求支持 C++23。
 - x64 .NET SDK **10.0.401**，与 [global.json](../global.json) 一致。使用 Visual Studio 打开面板时建议安装 WinUI 应用开发组件。
 - x64 PowerShell **7.2** 或更高版本、Git。首次还原需访问 NuGet。面板包版本由 [packages.lock.json](../src/PinyinPatch/packages.lock.json) 锁定。
+- 仅打包时需要 [Inno Setup 7.1.1 x64](https://github.com/jrsoftware/issrc/releases/tag/is-7_1_1)。下方脚本核对安装介质的 SHA-256 和 Pyrsys B.V. 发布者签名，再用官方便携模式展开到 `.local/tools/`。编译时另核对 ISCC 的摘要。准备一次即可。提交清单前使用 WinGet 1.28 或更高版本校验。
 
 在仓库根目录用 `pwsh` 运行以下命令。构建脚本通过 vswhere 寻找 VS 和 MSBuild，无需手动设置开发者命令提示符。
 
 ```powershell
 dotnet --version
 ./eng/Build.ps1 -Target Test
+./eng/Install-InnoSetup.ps1
 ./eng/Build.ps1 -Target Package
 ```
 
@@ -20,7 +22,7 @@ dotnet --version
 | --- | --- |
 | `-Target Build` | 编译独立 Core，检查二进制架构、子系统和依赖，再编译面板 |
 | `-Target Test`（默认） | 额外编译并运行两套测试。不会安装登录任务、拦截输入或打开任务视图 |
-| `-Target Package` | 执行 Release 构建和测试，自包含发布面板，组装两个 ZIP，逐项比对文件和校验值 |
+| `-Target Package` | 执行 Release 构建和测试，自包含发布面板，组装并逐项比对两个 ZIP，编译安装程序，生成摘要和 WinGet 清单 |
 | `-Configuration Debug` | 调试配置，可用于 Build 或 Test |
 | `-NoRestore` | 仅在本机已成功还原且依赖未变时使用 |
 
@@ -35,19 +37,34 @@ Visual Studio 中打开 [PinyinPatch.slnx](../PinyinPatch.slnx)，选择 x64。�
 | [原生测试](../tests/PinyinPatch.Core.Tests/) | 模拟时间、桌面及失败步骤，覆盖等待、模式白名单和清理路径。另有显式启用的双进程窗口测试 |
 | [托管测试](../tests/PinyinPatch.Tests/) | 直接编译面板服务源码，测试任务 XML 变体、协议、结果文件和 Core 进程。真实注册需要显式参数 |
 | [工程脚本](../eng/) | 构建、打包、验证发布和生成图标。图标资源已提交，正常构建不用重画 |
+| [分发](../installer/) | Inno Setup 脚本定义当前用户安装和卸载，WinGet 模板引用同一安装程序。身份、迁移和升级边界见 [ADR-0003](adrs/0003-distribution.md) |
 
 ## 产物与核验
 
 - `artifacts/PinyinPatch-win-x64/` 是可直接运行的便携目录。面板附带运行库。Core 在面板文件外独立分发，两个包使用同一份 Core。
-- `artifacts/packages/` 含完整包、独立 Core 包和 `SHA256SUMS.txt`。未发布构建没有版本后缀。正式版本由仓库根目录的 `VERSION` 文件统一提供。
+- `artifacts/packages/` 含安装程序、完整包、独立 Core 包和 `SHA256SUMS.txt`。版本由仓库根目录的 `VERSION` 文件统一提供。没有该文件时只构建不带版本后缀的便携包。
+- `artifacts/winget/manifests/y/yiming564/PinyinPatch/<版本>/` 包含三份清单。构建机安装了兼容的 WinGet 时会自动验证。清单依赖安装程序的最终字节，发布后必须用[已上传的文件复核](releases.md#winget)，不能直接提交本地重编的摘要。
 - `artifacts/publish/` 是中间输出。打包脚本只选定分发所需的文件，不收录 PDB、开发缓存或测试程序。
 
-下载时可对照同一发布页的校验清单。在包含压缩包和清单的目录运行以下命令，比较文件名对应的 SHA-256 值。
+从[官方发布页](https://github.com/yiming564/PinyinPatch/releases)下载程序和同一版本的 `SHA256SUMS.txt`。在两者所在的目录运行以下命令，对照相同文件名的 SHA-256，大小写不影响比较。若摘要不匹配，请停止安装。校验值可发现文件损坏或内容差异，不能独立证明发布者身份。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -Path ./PinyinPatch*.zip
+Get-ChildItem -File -Path ./PinyinPatch*.zip, ./PinyinPatch-Setup-*.exe | Get-FileHash -Algorithm SHA256 | Format-List
 Get-Content -LiteralPath ./SHA256SUMS.txt
 ```
+
+## 验证安装与更新
+
+```powershell
+./eng/Test-Installer.ps1
+./eng/Test-Installer.ps1 -TestTasks
+./eng/New-WinGetManifest.ps1 -RequireValidation
+& ./tests/PinyinPatch.Tests/bin/x64/Release/net10.0-windows/PinyinPatch.Tests.exe --check-github
+```
+
+安装测试重新编译带随机名称的测试版，使用隔离的当前用户目录、快捷方式和卸载条目。同一份程序内容搭配两个安装器版本，验证安装、升级、修复、阻止降级、卸载和文件摘要。`-TestTasks` 额外注册并清理禁用的同名测试任务，检查本安装任务会被移除，其他路径与来源会被保留。无需改动实际登录任务。测试日志留在 `artifacts/installer-tests/`，可能包含本地路径。
+
+普通测试通过模拟 HTTP 响应覆盖更新检查，不请求 GitHub。`--check-github` 显式访问[最新正式版接口](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)，不打开浏览器。面板以 10 秒为请求超时、512 KiB 为响应上限，不跟随重定向。只接受 `v主版本.次版本.修订号` 的正式发布，自行构造对应的项目发布链接。
 
 ## 可选的实机验证
 
@@ -81,7 +98,7 @@ $LASTEXITCODE
 | 持键和安全桌面 | 在测试机上按住 Shift 或鼠标键再启动 Core，确认等待时仍能正常操作，松开后继续。切到安全桌面时不发送消息 |
 | Explorer 不可用或焦点改变 | 使用隔离测试环境，确认未向无关应用发键，输入保护会自行解除。记录失败阶段和清理结果 |
 | 面板 | 检查系统深浅色、缩放比例、窄窗口、键盘导航和长路径。Debug 面板可用 `--dark --compact` 或 `--light` 预览，不改系统主题 |
-| 文件移动、更新与卸载 | 在有空格、中文及 `&` 的路径解压，验证修复后指向当前程序，关闭自启动后任务已移除 |
+| 文件移动、更新与卸载 | 在有空格、中文及 `&` 的路径解压，验证诊断显示两个路径，切换后指向当前程序，关闭自启动后任务已移除 |
 
 ## 提交改动
 

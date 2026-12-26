@@ -113,6 +113,7 @@ public sealed partial class MainWindow : Window
         StartupDescription.Text = state.Health switch
         {
             TaskHealth.Ready => "仅当前用户。登录时运行一次，不打开面板。",
+            TaskHealth.OtherCopy => "登录任务指向其他位置，可在“运行诊断”中切换。",
             TaskHealth.Absent when !File.Exists(CoreClient.Executable) => "缺少 Core，请重新安装或完整解压后再启用。",
             TaskHealth.Absent => "仅当前用户。运行结束后自动退出。",
             TaskHealth.Repairable => "登录任务需要修复，请打开“运行诊断”。",
@@ -191,13 +192,13 @@ public sealed partial class MainWindow : Window
         await ChangeStartupAsync(StartupToggle.IsOn);
     }
 
-    private async Task ChangeStartupAsync(bool enable)
+    private async Task ChangeStartupAsync(bool enable, string? switchFrom = null)
     {
         SetBusy(true);
         Notice.IsOpen = false;
         try
         {
-            var state = await Task.Run(() => new StartupTask().SetEnabled(enable));
+            var state = await Task.Run(() => new StartupTask().SetEnabled(enable, switchFrom));
             if (closed) return;
             ShowStartup(state);
             if (state.Health != (enable ? TaskHealth.Ready : TaskHealth.Absent)) Warn(state.Detail);

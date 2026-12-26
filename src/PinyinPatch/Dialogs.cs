@@ -86,18 +86,22 @@ public sealed partial class MainWindow
             string label = state.Health switch
             {
                 TaskHealth.Ready => "配置正确",
+                TaskHealth.OtherCopy => "其他位置",
                 TaskHealth.Absent => "未启用",
                 TaskHealth.Repairable => "需要修复",
                 TaskHealth.Conflict => "名称冲突",
                 _ => "无法检查"
             };
             Section(body, $"登录任务  ·  {label}", state.Detail);
-            if (state.Health is TaskHealth.Ready or TaskHealth.Repairable)
+            if (state.Health is TaskHealth.Ready or TaskHealth.Repairable or TaskHealth.OtherCopy)
                 Section(body, "上次调度", RunText.TaskRun(state));
-            Section(body, "Core 路径", CoreClient.Executable);
+            if (state.RegisteredCore is { } oldPath) Section(body, "登录任务中的 Core", oldPath);
+            Section(body, "本程序的 Core", CoreClient.Executable);
             var dialog = Dialog("运行诊断", body);
             if (state.Health == TaskHealth.Repairable && File.Exists(CoreClient.Executable))
                 dialog.PrimaryButtonText = "修复并启用";
+            if (state.Health == TaskHealth.OtherCopy && File.Exists(CoreClient.Executable))
+                dialog.PrimaryButtonText = "切换并启用";
             dialog.SecondaryButtonText = "复制诊断";
             dialog.SecondaryButtonClick += (_, click) =>
             {
@@ -116,7 +120,7 @@ public sealed partial class MainWindow
                 catch (Exception) { dialog.SecondaryButtonText = "复制失败，重试"; }
             };
             if (await dialog.ShowAsync() == ContentDialogResult.Primary && !closed)
-                await ChangeStartupAsync(true);
+                await ChangeStartupAsync(true, state.RegisteredCore);
         }
         catch (Exception ex) { if (!closed) Warn(RunText.Error(ex)); }
         finally { SetBusy(false); }

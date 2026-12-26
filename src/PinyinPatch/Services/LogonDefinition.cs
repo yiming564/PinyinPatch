@@ -3,10 +3,10 @@ using System.Xml.Linq;
 
 namespace PinyinPatch.Services;
 
-internal enum TaskHealth { Absent, Ready, Repairable, Conflict, Unavailable }
+internal enum TaskHealth { Absent, Ready, OtherCopy, Repairable, Conflict, Unavailable }
 
 internal sealed record StartupState(TaskHealth Health, string Detail, bool Enabled = false,
-    DateTime? LastRun = null, int? LastExit = null, bool Running = false)
+    DateTime? LastRun = null, int? LastExit = null, bool Running = false, string? RegisteredCore = null)
 {
     public bool CanChange => Health is TaskHealth.Absent or TaskHealth.Ready or TaskHealth.Repairable;
 }
@@ -74,7 +74,16 @@ internal sealed class LogonDefinition(string sid, string account, string executa
             return new(TaskHealth.Conflict, "同名任务的来源或账户不匹配。为保护已有配置，未对它做任何更改。");
 
         StartupState Repair(string reason) => new(TaskHealth.Repairable, reason, enabled);
-        if (!coreExists) return Repair("当前目录缺少 Core，请重新解压完整的程序包。");
+        var actions = task.Element(Ns + "Actions");
+        var command = actions?.Element(Ns + "Exec");
+        var registered = command?.Element(Ns + "Command")?.Value;
+        // Do not probe the old path. It may refer to removable or network storage.
+        if (actions?.Elements().Count() == 1 && registered is not null &&
+            !executable.Equals(registered, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Path.GetFileName(registered), "PinyinPatch.Core.exe", StringComparison.OrdinalIgnoreCase))
+            return new(TaskHealth.OtherCopy, "登录任务指向其他位置。切换后，登录时将改用本程序的 Core。",
+                enabled, RegisteredCore: registered);
+        if (!coreExists) return Repair("当前目录缺少 Core，请重新安装或解压完整的程序包。");
         if (!enabled) return Repair("登录任务已在任务计划程序中被禁用。");
         if (principal.Element(Ns + "LogonType")?.Value != "InteractiveToken" ||
             principal.Element(Ns + "RunLevel")?.Value is not (null or "LeastPrivilege"))
@@ -90,10 +99,8 @@ internal sealed class LogonDefinition(string sid, string account, string executa
             trigger.Element(Ns + "StartBoundary") != null)
             return Repair("触发条件已改变，应在当前用户登录时立即运行一次。");
 
-        var actions = task.Element(Ns + "Actions");
-        var command = actions?.Element(Ns + "Exec");
         if (actions?.Elements().Count() != 1 || command is null ||
-            !executable.Equals(command.Element(Ns + "Command")?.Value, StringComparison.OrdinalIgnoreCase) ||
+            !executable.Equals(registered, StringComparison.OrdinalIgnoreCase) ||
             command.Element(Ns + "Arguments")?.Value != "--logon" || command.Element(Ns + "WorkingDirectory") != null)
             return Repair("任务的程序路径或参数不匹配，修复后将使用当前目录的 Core。");
 

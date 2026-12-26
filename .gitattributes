@@ -1,5 +1,6 @@
 * text=auto eol=lf
 *.sln text eol=crlf
+*.yaml.in text eol=lf
 *.ico binary
 *.jpg binary
 *.png binary

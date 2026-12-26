@@ -1,0 +1,70 @@
+name: Verify published WinGet package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the published installer and checksum list
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content -Raw VERSION).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version.' }
+          gh release download "v$version" --repo $env:GITHUB_REPOSITORY --dir artifacts/release --pattern "PinyinPatch-Setup-v$version-win-x64.exe" --pattern SHA256SUMS.txt
+          if ($LASTEXITCODE) { throw 'Cannot fetch the release.' }
+      - name: Prepare WinGet on the disposable runner
+        shell: pwsh
+        run: |
+          if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue) -or
+              [version]((winget --version).TrimStart('v')) -lt [version]'1.28.0') {
+            Install-Module -Name Microsoft.WinGet.Client -RequiredVersion 1.30.320 -Repository PSGallery -Force -Scope CurrentUser
+            Import-Module Microsoft.WinGet.Client -RequiredVersion 1.30.320
+            Repair-WinGetPackageManager -AllUsers -Latest
+          }
+          winget --version
+          if ($LASTEXITCODE) { throw 'WinGet is unavailable.' }
+      - name: Validate, install and remove the published build
+        shell: pwsh
+        run: |
+          ./eng/New-WinGetManifest.ps1 -PackageDirectory artifacts/release -RequireValidation
+          $version = (Get-Content -Raw VERSION).Trim()
+          $manifests = "artifacts/winget/manifests/y/yiming564/PinyinPatch/$version"
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\yiming564.PinyinPatch_is1'
+          $target = "$env:LOCALAPPDATA\Programs\PinyinPatch"
+          if ((Test-Path $target) -or (Test-Path $key)) { throw 'Expected a clean runner.' }
+          # This opt-in is confined to a new GitHub-hosted VM. Keep all hash and malware checks enabled.
+          winget settings --enable LocalManifestFiles
+          if ($LASTEXITCODE) { throw 'Cannot test local manifests on this runner.' }
+          try {
+            winget install --manifest $manifests --silent --disable-interactivity
+            if ($LASTEXITCODE) { throw 'Installation failed.' }
+            if ((Get-ItemPropertyValue -Path $key -Name DisplayVersion) -ne $version) { throw 'Unexpected ARP version.' }
+            foreach ($name in 'PinyinPatch.exe', 'PinyinPatch.Core.exe') {
+              if ((Get-Item -LiteralPath "$target\$name").VersionInfo.ProductVersion -ne $version) { throw "Unexpected $name." }
+            }
+            winget uninstall --product-code yiming564.PinyinPatch_is1 --exact --source winget --silent --disable-interactivity
+            if ($LASTEXITCODE) { throw 'Uninstall failed.' }
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            while ((Test-Path $target) -and $timer.Elapsed.TotalSeconds -lt 15) { Start-Sleep -Milliseconds 200 }
+            if ((Test-Path $target) -or (Test-Path $key)) { throw 'Uninstall left package files or registration.' }
+          } finally {
+            winget settings --disable LocalManifestFiles
+          }
+      - name: Save the tested manifest set
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-winget-manifests
+          path: artifacts/winget/manifests/
+          if-no-files-found: error
+          retention-days: 30

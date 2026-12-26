@@ -17,19 +17,32 @@
 
 适用于 **Windows 11 x64 和新版微软拼音**。请使用日常登录的普通账户，无需以管理员身份运行。
 
-从 [GitHub Releases 下载最新版本](https://github.com/yiming564/PinyinPatch/releases/latest)，或[从源码构建](docs/development.md)。每次发布都附有 `SHA256SUMS.txt`，可用来[核对下载文件](docs/development.md#产物与核验)。
+### 选择获取方式
 
-若 Windows 每次都提示“无法验证发布者”，请先核对来源和校验值，再查看[如何处理“打开文件 - 安全警告”](docs/troubleshooting.md#每次打开都提示无法验证发布者)。面板和 Core 的选择各自生效。
+从 [GitHub Releases](https://github.com/yiming564/PinyinPatch/releases/latest) 下载所需文件，或[从源码构建](docs/development.md)。三种方式使用同一份 Core，只需选一种。
 
-| 选择 | 包含内容 | 适合谁 |
+| 方式 | 文件或包标识 | 如何启动 |
 | --- | --- | --- |
-| `PinyinPatch-…-win-x64.zip` | 中文面板、独立 Core、许可与说明 | 想直接使用或管理登录任务 |
-| `PinyinPatch.Core-…-win-x64.zip` | 独立 Core、许可与说明 | 只需双击运行或自行接入脚本 |
+| **安装包** | `PinyinPatch-Setup-v…-win-x64.exe` | 仅为当前用户安装，从开始菜单打开 PinyinPatch |
+| **WinGet** | `yiming564.PinyinPatch` | 社区源收录后可用，安装同一份安装包 |
+| **便携版** | `PinyinPatch-v…-win-x64.zip` | 完整解压到固定目录，保留两个 EXE，打开 `PinyinPatch.exe` |
 
-1. 将完整包解压到长期保留的本地目录。让两个 EXE 留在一起，打开 **PinyinPatch.exe**。面板自带运行库，首次启动时会解压到本机缓存。
-2. 选择新版微软拼音，点击 **运行一次**。任务视图会短暂出现。操作期间会暂停键鼠输入，**这段时间的按键和点击会被丢弃**，请等任务视图退出后再打字。
-3. 在两个应用的输入框里分别切到中文和英文，快速来回切换，检查各自是否保留了原来的状态。
-4. 效果符合预期后，可打开 **登录时自动运行**。关闭面板即可，系统托盘里不会留下程序。
+仅需命令行或手动运行时，可选独立便携包 `PinyinPatch.Core-v…-win-x64.zip`。它不含面板。
+
+**下载安全**　请从项目发布页下载，并用 `SHA256SUMS.txt` [核对文件](docs/development.md#产物与核验)。当前安装程序和两个 EXE 均未签名，Windows 可能提示“无法验证发布者”。若每次都弹窗，请看[如何处理“打开文件 - 安全警告”](docs/troubleshooting.md#每次打开都提示无法验证发布者)。
+
+**通过 WinGet 安装**　先查询社区源。若还没有匹配项或版本尚未同步，可直接使用发布页的安装包。WinGet 会按清单核对安装包的 SHA-256。
+
+```powershell
+winget show --id yiming564.PinyinPatch --exact --source winget
+winget install --id yiming564.PinyinPatch --exact --source winget --scope user
+```
+
+### 第一次运行
+
+1. 打开面板，选择新版微软拼音，点击 **运行一次**。面板自带运行库，首次启动会解压到本机缓存。
+2. 任务视图会短暂出现。操作期间会暂停键鼠输入，**这段时间的按键和点击会被丢弃**。等任务视图退出后，在两个应用里分别切到中文和英文，快速来回切换，检查各自是否保留了原来的状态。
+3. 效果符合预期后，可打开 **登录时自动运行**。安装程序不会替你开启。关闭面板即可，系统托盘里不会留下程序。
 
 仅使用 Core 时，双击 `PinyinPatch.Core.exe` 即可执行一次。程序没有控制台窗口，最近一次执行结果保存在 `%LOCALAPPDATA%\PinyinPatch\last-run.json`。命令行参数、JSON 示例和退出码见 [Core 调用约定](docs/core.md)。
 
@@ -54,9 +67,14 @@
 
 打开 **关于 PinyinPatch → 检查更新**，可比较当前版本和 GitHub 最新稳定版，并打开对应发布页。只有主动检查时面板才向 GitHub 请求版本信息，不发送本地诊断、输入内容或运行记录。关闭对话框可取消查询。Core 从不检查更新。
 
-- **更新**　退出面板，等 Core 运行结束后，用同一版本完整包中的文件一起替换原文件。
-- **移动**　在新位置打开面板，选择“运行诊断 → 修复并启用”，核对 Core 路径。未开启自启动时无需修复。
-- **移除**　先关闭“登录时自动运行”，退出面板，再删除程序目录。如不需要最近结果，可删除 `%LOCALAPPDATA%\PinyinPatch\last-run.json`。关闭登录任务不会撤销本次会话已经完成的初始化。
+升级或卸载前，请退出面板并等待 Core 结束。
+
+- **安装版**　再次运行新版本安装包即可升级。默认位置是 `%LOCALAPPDATA%\Programs\PinyinPatch`。在 Windows **设置 → 应用 → 安装的应用** 中卸载。卸载程序会核对来源、账户和执行路径，只移除属于这一份安装的登录任务。
+- **WinGet**　社区源收录后，用 `winget upgrade --id yiming564.PinyinPatch --exact --source winget` 升级，或用 `winget uninstall --id yiming564.PinyinPatch --exact --source winget` 卸载。
+- **便携版**　更新时一起替换同一版本的全部文件。移除前先在这份面板中关闭登录任务，再删除便携目录。
+- **从便携版迁移**　先保留原目录并安装新版。在开始菜单打开面板，若要沿用登录初始化，请进入 **运行诊断**，核对原任务和新 Core 的路径，再选择 **切换并启用**。确认配置正确后再移除旧文件。不同副本共享一个登录任务，安装过程不会主动更改它。
+
+所有版本共用最近一次结果，卸载会保留它。如不需要，可删除 `%LOCALAPPDATA%\PinyinPatch\last-run.json`。关闭登录任务不会撤销本次会话已经完成的初始化。
 
 ## 开发与贡献
 

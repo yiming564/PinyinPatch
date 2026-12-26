@@ -43,6 +43,14 @@ internal static partial class Program
         Expect(!plan.Inspect(xml.Replace(sid, "S-1-5-18"), true, true).CanChange, "Foreign account");
         Expect(!plan.Inspect(xml.Replace("github.com", "example.org"), true, true).CanChange, "Foreign task");
         Expect(new StartupState(TaskHealth.Absent, "").CanChange, "Allow first registration");
+        var other = new LogonDefinition(sid, account, @"C:\Installed\PinyinPatch.Core.exe");
+        var shared = other.Inspect(xml, true, true);
+        Expect(shared is { Health: TaskHealth.OtherCopy, CanChange: false, RegisteredCore: path },
+            "Do not take over another installation's logon task");
+        Expect(!shared.Detail.Contains(path), "Exclude both paths from copied diagnostics");
+        Expect(other.Inspect(xml, false, false).Health == TaskHealth.OtherCopy, "Protect disabled portable tasks");
+        Expect(other.Inspect(xml.Replace("github.com", "example.org"), true, true).Health == TaskHealth.Conflict,
+            "Ownership check precedes migration");
 
         void Damaged(Action<XElement> change, string label)
         {
@@ -135,13 +143,19 @@ internal static partial class Program
             var registered = scheduler.SetEnabled(true);
             Console.WriteLine($"Task verification: {registered.Health} {registered.Detail}");
             Expect(registered.Health == TaskHealth.Ready && registered.Enabled, "Register task");
-            Expect(different.Read().Health == TaskHealth.Repairable, "Detect missing file");
+            Expect(different.Read().Health == TaskHealth.OtherCopy, "Do not assume a different copy is broken");
             if (!string.Equals(Path.GetFullPath(command), CoreClient.Executable, StringComparison.OrdinalIgnoreCase))
             {
                 var moved = new StartupTask(CoreClient.Executable, suffix);
-                Expect(moved.Read().Health == TaskHealth.Repairable, "Detect stale path");
-                Expect(moved.SetEnabled(true).Health == TaskHealth.Ready, "Repair stale path");
-                Expect(scheduler.Read().Health == TaskHealth.Repairable, "Previous path now stale");
+                var other = moved.Read();
+                Expect(other.Health == TaskHealth.OtherCopy, "Detect another copy");
+                Expect(moved.SetEnabled(false).Health == TaskHealth.OtherCopy, "Protect another task from deletion");
+                Expect(moved.SetEnabled(true).Health == TaskHealth.OtherCopy, "Require an explicit switch");
+                Expect(moved.SetEnabled(true, "stale").Health == TaskHealth.OtherCopy, "Reject a stale selection");
+                Expect(moved.SetEnabled(true, other.RegisteredCore).Health == TaskHealth.Ready, "Switch to new path");
+                var changed = scheduler.Read();
+                Expect(changed.Health == TaskHealth.OtherCopy, "Previous path now stale");
+                Expect(scheduler.SetEnabled(true, changed.RegisteredCore).Health == TaskHealth.Ready, "Switch back");
             }
             Expect(scheduler.SetEnabled(true).Health == TaskHealth.Ready, "Update task");
             if (run)
@@ -170,6 +184,8 @@ internal static partial class Program
         }
         finally
         {
+            if (scheduler.Read().Health == TaskHealth.OtherCopy)
+                new StartupTask(CoreClient.Executable, suffix).SetEnabled(false);
             Expect(scheduler.SetEnabled(false).Health == TaskHealth.Absent, "Remove temporary task");
             Console.WriteLine("Removed isolated test task.");
         }

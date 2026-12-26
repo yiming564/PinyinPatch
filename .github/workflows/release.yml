@@ -28,9 +28,22 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      - name: Verify and provision the pinned Inno Setup compiler
+        shell: pwsh
+        run: ./eng/Install-InnoSetup.ps1
       - name: Build, test and verify x64 packages
         shell: pwsh
         run: ./eng/Build.ps1 -Target Package
+      - name: Test per-user setup, upgrade, repair and uninstall
+        shell: pwsh
+        run: ./eng/Test-Installer.ps1
+      - name: Keep the WinGet manifests matching this exact build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: WinGet-${{ github.ref_name }}
+          path: artifacts/winget/manifests/
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish release and checksums
         shell: pwsh
         env:
@@ -38,6 +51,7 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $attachments = @(
+            "artifacts/packages/PinyinPatch-Setup-$tag-win-x64.exe",
             "artifacts/packages/PinyinPatch-$tag-win-x64.zip",
             "artifacts/packages/PinyinPatch.Core-$tag-win-x64.zip",
             "artifacts/packages/SHA256SUMS.txt"

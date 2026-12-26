@@ -12,6 +12,8 @@ body:
     attributes:
       label: 在哪个环节遇到问题？
       options:
+        - 安装、WinGet 或卸载
+        - 检查更新
         - 登录时自动运行
         - 在面板中手动运行
         - 直接运行 Core

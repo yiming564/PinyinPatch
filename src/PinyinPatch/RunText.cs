@@ -39,7 +39,7 @@ internal static class RunText
     public static string Error(Exception ex) => ex switch
     {
         FileNotFoundException or Win32Exception { NativeErrorCode: 2 or 3 } =>
-            "找不到 Core。请将程序包完整解压到同一目录。",
+            "找不到 Core。请重新安装或完整解压到同一目录。",
         UnauthorizedAccessException or Win32Exception { NativeErrorCode: 5 } =>
             "当前用户没有访问权限。请检查目录权限和计划任务策略。",
         InvalidDataException or JsonException =>
