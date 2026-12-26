@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 using PinyinPatch.Services;
 using Windows.Graphics;
 
@@ -12,10 +11,10 @@ public sealed partial class MainWindow : Window
 {
     private static readonly string VersionText = Assembly.GetExecutingAssembly()
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion switch
-        {
-            null or "Unreleased" => "开发版",
-            var version => $"版本 {version}"
-        };
+    {
+        null or "Unreleased" => "开发版",
+        var version => $"版本 {version}"
+    };
 
     private StartupState? startup;
     private RunResult? last;

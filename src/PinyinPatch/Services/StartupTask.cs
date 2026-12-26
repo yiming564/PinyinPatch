@@ -44,8 +44,12 @@ internal sealed class StartupTask
         int exit = task.LastTaskResult;
         DateTime last = task.LastRunTime;
         bool ran = exit != NotRun && last.Year >= 2000;
-        return state with { Running = (int)task.State == Running, LastRun = ran ? last : null,
-                            LastExit = ran ? exit : null };
+        return state with
+        {
+            Running = (int)task.State == Running,
+            LastRun = ran ? last : null,
+            LastExit = ran ? exit : null
+        };
     }
 
     public StartupState Read() => ReadFrom(OpenFolder());

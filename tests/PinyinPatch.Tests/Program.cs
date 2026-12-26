@@ -101,7 +101,8 @@ internal static class Program
         Expect(check.Code is 0 or (>= 4 and <= 10) && !check.Saved, "Read-only Core probe");
         var info = new ProcessStartInfo(CoreClient.Executable, "--logon --run")
         {
-            UseShellExecute = false, RedirectStandardOutput = true
+            UseShellExecute = false,
+            RedirectStandardOutput = true
         };
         using var process = Process.Start(info)!;
         var error = await process.StandardOutput.ReadToEndAsync();
