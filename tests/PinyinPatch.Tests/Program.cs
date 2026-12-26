@@ -80,7 +80,11 @@ internal static class Program
         Invalid(() => RunResult.Parse(json.Replace("1025", "0")));
         Invalid(() => RunResult.Parse(json.Replace("472", "100")));
         Invalid(() => RunResult.Parse(json.Replace("manual", "unknown")));
-        Invalid(() => RunResult.Parse(json.Replace("true", "false")));
+        Invalid(() => RunResult.Parse(json.Replace("\"nameVerified\":true", "\"nameVerified\":false")));
+        Invalid(() => RunResult.Parse(json.Replace("\"viewClosed\":true", "\"viewClosed\":false")));
+        Invalid(() => RunResult.Parse(json.Replace("complete", "cancel")));
+        Invalid(() => RunResult.Parse(json.Replace("\"activeMs\":465", "\"activeMs\":-1")));
+        Invalid(() => RunResult.Parse(json.Replace("\"modeAfter\":0", "\"modeAfter\":1")));
         Invalid(() => RunResult.Parse(json.Replace("\"schemaVersion\":1", "\"schemaVersion\":2")));
         Invalid(() => RunResult.Parse(json.Replace("\"code\":0,", "")));
         Invalid(() => RunResult.Parse("{"));
@@ -92,6 +96,8 @@ internal static class Program
             Expect(await CoreClient.ReadLastAsync(path) == null, "Missing result");
             await File.WriteAllTextAsync(path, json);
             Expect((await CoreClient.ReadLastAsync(path))?.ActiveMs == 465, "Read result");
+            await File.WriteAllTextAsync(path, json.Replace("\"saved\":true", "\"saved\":false"));
+            Invalid(() => CoreClient.ReadLastAsync(path).GetAwaiter().GetResult());
             await File.WriteAllTextAsync(path, new string('x', 8193));
             Invalid(() => CoreClient.ReadLastAsync(path).GetAwaiter().GetResult());
         }
@@ -99,6 +105,8 @@ internal static class Program
 
         var check = await CoreClient.ExecuteAsync(check: true);
         Expect(check.Code is 0 or (>= 4 and <= 10) && !check.Saved, "Read-only Core probe");
+        Expect(check.ActiveMs == 0 && check.ModeBefore == -1 && check.ModeAfter == -1 &&
+               !check.NameVerified && !check.ViewClosed, "Probe must not report any patch operations");
         var info = new ProcessStartInfo(CoreClient.Executable, "--logon --run")
         {
             UseShellExecute = false,

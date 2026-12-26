@@ -37,5 +37,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $attachments = (Get-ChildItem -LiteralPath artifacts/packages -File).FullName
-          gh release create $tag --verify-tag --title "PinyinPatch $tag" --notes-file artifacts/release-notes.md @attachments
+          $attachments = @(
+            "artifacts/packages/PinyinPatch-$tag-win-x64.zip",
+            "artifacts/packages/PinyinPatch.Core-$tag-win-x64.zip",
+            "artifacts/packages/SHA256SUMS.txt"
+          )
+          foreach ($file in $attachments) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing $file" }
+          }
+          gh release create $tag --repo $env:GITHUB_REPOSITORY --verify-tag --title "PinyinPatch $tag" --notes-file artifacts/release-notes.md @attachments
