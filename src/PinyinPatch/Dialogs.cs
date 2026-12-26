@@ -1,4 +1,8 @@
+using System.Net;
+using System.Text.Json;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using PinyinPatch.Services;
 using Windows.ApplicationModel.DataTransfer;
@@ -136,7 +140,81 @@ public sealed partial class MainWindow
                 NavigateUri = new Uri("https://github.com/yiming564/PinyinPatch"),
                 Padding = new Thickness(0, 4, 0, 4)
             });
-            await Dialog("关于 PinyinPatch", body).ShowAsync();
+            var dialog = Dialog("关于 PinyinPatch", body);
+            dialog.PrimaryButtonText = "检查更新";
+            var status = new TextBlock
+            {
+                Text = "仅在检查更新时连接 GitHub，不会自动下载或安装。",
+                Style = (Style)Application.Current.Resources["SecondaryText"]
+            };
+            AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+            var progress = new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Collapsed };
+            var release = new HyperlinkButton
+            {
+                Content = "查看发布页",
+                Padding = new Thickness(0, 2, 0, 2),
+                Visibility = Visibility.Collapsed
+            };
+            var updates = new StackPanel { Spacing = 6 };
+            updates.Children.Add(progress);
+            updates.Children.Add(status);
+            updates.Children.Add(release);
+            body.Children.Add(updates);
+
+            using var lifetime = new CancellationTokenSource();
+            void CancelCheck(object sender, WindowEventArgs args) => lifetime.Cancel();
+            Closed += CancelCheck;
+            dialog.PrimaryButtonClick += async (_, click) =>
+            {
+                click.Cancel = true;
+                if (!dialog.IsPrimaryButtonEnabled) return;
+                dialog.IsPrimaryButtonEnabled = false;
+                release.Visibility = Visibility.Collapsed;
+                progress.Visibility = Visibility.Visible;
+                status.Text = "正在检查 GitHub 最新稳定版…";
+                var token = lifetime.Token;
+                try
+                {
+                    var result = await UpdateChecker.CheckAsync(ProductVersion, token);
+                    if (token.IsCancellationRequested) return;
+                    status.Text = result.Current switch
+                    {
+                        null => $"GitHub 最新稳定版为 {result.Latest}，当前为开发版。",
+                        _ when result.UpdateAvailable => $"发现新版本 {result.Latest}，当前为 {result.Current}。",
+                        _ when result.Current == result.Latest => $"已是最新稳定版 {result.Latest}。",
+                        _ => $"当前版本高于 GitHub 最新稳定版 {result.Latest}。"
+                    };
+                    release.NavigateUri = result.ReleasePage;
+                    release.Content = result.UpdateAvailable ? "查看更新与下载" : "查看发布说明";
+                    release.Visibility = Visibility.Visible;
+                }
+                catch (Exception ex)
+                {
+                    if (token.IsCancellationRequested) return;
+                    status.Text = ex switch
+                    {
+                        OperationCanceledException => "检查更新超时，请稍后重试。",
+                        HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests }
+                            => "GitHub 暂时限制了访问，请稍后重试。",
+                        JsonException or InvalidDataException => "无法核实发布信息，请稍后重试。",
+                        _ => "无法检查更新，请检查网络连接后重试。"
+                    };
+                }
+                finally
+                {
+                    if (!token.IsCancellationRequested)
+                    {
+                        progress.Visibility = Visibility.Collapsed;
+                        dialog.IsPrimaryButtonEnabled = true;
+                    }
+                }
+            };
+            try { await dialog.ShowAsync(); }
+            finally
+            {
+                Closed -= CancelCheck;
+                lifetime.Cancel();
+            }
         }
         catch (Exception ex) { if (!closed) Warn(RunText.Error(ex)); }
         finally { SetBusy(false); }

@@ -9,8 +9,9 @@ namespace PinyinPatch;
 
 public sealed partial class MainWindow : Window
 {
-    private static readonly string VersionText = Assembly.GetExecutingAssembly()
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion switch
+    private static readonly string? ProductVersion = Assembly.GetExecutingAssembly()
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+    private static readonly string VersionText = ProductVersion switch
     {
         null or "Unreleased" => "开发版",
         var version => $"版本 {version}"
@@ -31,7 +32,7 @@ public sealed partial class MainWindow : Window
         Root.ActualThemeChanged += (_, _) => ApplyCaptionTheme();
         ApplyCaptionTheme();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "PinyinPatch.ico"));
-        AboutDescription.Text = $"{VersionText}  ·  MIT 许可证";
+        AboutDescription.Text = $"{VersionText}  ·  检查更新";
         PositionWindow();
         Activated += async (_, args) =>
         {
@@ -112,7 +113,7 @@ public sealed partial class MainWindow : Window
         StartupDescription.Text = state.Health switch
         {
             TaskHealth.Ready => "仅当前用户。登录时运行一次，不打开面板。",
-            TaskHealth.Absent when !File.Exists(CoreClient.Executable) => "当前目录缺少 Core，请完整解压后再启用。",
+            TaskHealth.Absent when !File.Exists(CoreClient.Executable) => "缺少 Core，请重新安装或完整解压后再启用。",
             TaskHealth.Absent => "仅当前用户。运行结束后自动退出。",
             TaskHealth.Repairable => "登录任务需要修复，请打开“运行诊断”。",
             TaskHealth.Conflict => state.Detail,

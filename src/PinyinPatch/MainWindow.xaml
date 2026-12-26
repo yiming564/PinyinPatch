@@ -126,7 +126,8 @@
                                 <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </Grid>
                         </Button>
-                        <Button x:Name="AboutButton" Click="About_Click" Style="{StaticResource SettingsButton}" AutomationProperties.Name="关于 PinyinPatch">
+                        <Button x:Name="AboutButton" Click="About_Click" Style="{StaticResource SettingsButton}"
+                                AutomationProperties.Name="关于 PinyinPatch 和检查更新" AutomationProperties.AutomationId="About">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                                 <FontIcon Glyph="&#xE946;" Width="24" FontSize="20" />
                                 <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">

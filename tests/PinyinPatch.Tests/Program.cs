@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Xml.Linq;
 using PinyinPatch.Services;
 
-internal static class Program
+internal static partial class Program
 {
     private static int checks;
 
@@ -179,11 +179,18 @@ internal static class Program
     {
         if (args is ["--scheduler" or "--scheduler-run", var command])
             await TestScheduler(command, args[0] == "--scheduler-run");
+        else if (args is ["--check-github"])
+        {
+            var result = await UpdateChecker.CheckAsync(null, CancellationToken.None);
+            Console.WriteLine($"Latest stable release: {result.ReleasePage}");
+            return 0;
+        }
         else if (args.Length != 0) return 2;
         else
         {
             TestDefinition();
             await TestResults();
+            await TestUpdates();
         }
         Console.WriteLine($"PASS: {checks} checks.");
         return 0;
