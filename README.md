@@ -19,6 +19,8 @@
 
 从 [GitHub Releases 下载最新版本](https://github.com/yiming564/PinyinPatch/releases/latest)，或[从源码构建](docs/development.md)。每次发布都附有 `SHA256SUMS.txt`，可用来[核对下载文件](docs/development.md#产物与核验)。
 
+若 Windows 每次都提示“无法验证发布者”，请先核对来源和校验值，再查看[如何处理“打开文件 - 安全警告”](docs/troubleshooting.md#每次打开都提示无法验证发布者)。面板和 Core 的选择各自生效。
+
 | 选择 | 包含内容 | 适合谁 |
 | --- | --- | --- |
 | `PinyinPatch-…-win-x64.zip` | 中文面板、独立 Core、许可与说明 | 想直接使用或管理登录任务 |
