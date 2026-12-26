@@ -60,14 +60,9 @@ Draw-Key $graphics 86 84 -8 $true
 Draw-Key $graphics 171 164 8 $false
 $graphics.Dispose()
 
-$sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256
-$header = [MemoryStream]::new()
-$images = [MemoryStream]::new()
-$writer = [BinaryWriter]::new($header)
-$writer.Write([uint16]0)
-$writer.Write([uint16]1)
-$writer.Write([uint16]$sizes.Count)
-foreach ($size in $sizes) {
+# Keep only the small Explorer sizes in the standalone native program.
+$frames = @{}
+foreach ($size in 16, 20, 24, 32, 40, 48, 64, 128, 256) {
     $bitmap = [Bitmap]::new($size, $size)
     $graphics = [Graphics]::FromImage($bitmap)
     $graphics.InterpolationMode = [InterpolationMode]::HighQualityBicubic
@@ -76,20 +71,33 @@ foreach ($size in $sizes) {
     $graphics.Dispose()
     $image = [MemoryStream]::new()
     $bitmap.Save($image, [ImageFormat]::Png)
-    if ($size -eq 256) { [File]::WriteAllBytes((Join-Path $assets 'Logo.png'), $image.ToArray()) }
-    $writer.Write([byte]($size % 256))
-    $writer.Write([byte]($size % 256))
-    $writer.Write([uint16]0)
-    $writer.Write([uint16]1)
-    $writer.Write([uint16]32)
-    $writer.Write([uint32]$image.Length)
-    $writer.Write([uint32](6 + 16 * $sizes.Count + $images.Length))
-    $image.WriteTo($images)
+    $frames[$size] = $image.ToArray()
     $image.Dispose()
     $bitmap.Dispose()
 }
-$images.WriteTo($header)
-[File]::WriteAllBytes((Join-Path $assets 'PinyinPatch.ico'), $header.ToArray())
-$writer.Dispose()
-$images.Dispose()
 $canvas.Dispose()
+
+function Write-IconFile([string] $path, [int[]] $sizes) {
+    $writer = [BinaryWriter]::new([File]::Create($path))
+    try {
+        $writer.Write([uint16]0)
+        $writer.Write([uint16]1)
+        $writer.Write([uint16]$sizes.Count)
+        $offset = 6 + 16 * $sizes.Count
+        foreach ($size in $sizes) {
+            $writer.Write([byte]($size % 256))
+            $writer.Write([byte]($size % 256))
+            $writer.Write([uint16]0)
+            $writer.Write([uint16]1)
+            $writer.Write([uint16]32)
+            $writer.Write([uint32]$frames[$size].Length)
+            $writer.Write([uint32]$offset)
+            $offset += $frames[$size].Length
+        }
+        foreach ($size in $sizes) { $writer.Write([byte[]]$frames[$size]) }
+    } finally { $writer.Dispose() }
+}
+
+[File]::WriteAllBytes((Join-Path $assets 'Logo.png'), $frames[256])
+Write-IconFile (Join-Path $assets 'PinyinPatch.ico') ($frames.Keys | Sort-Object)
+Write-IconFile (Join-Path $PSScriptRoot '../src/PinyinPatch.Core/Core.ico') @(16, 32, 48)

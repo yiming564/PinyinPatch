@@ -17,7 +17,7 @@
 
 适用于 **Windows 11 x64 和新版微软拼音**。请使用日常登录的普通账户，无需以管理员身份运行。
 
-从 [GitHub Releases](https://github.com/yiming564/PinyinPatch/releases) 选择压缩包。若尚无发布版本，可[从源码构建](docs/development.md)。
+从 [GitHub Releases 下载最新版本](https://github.com/yiming564/PinyinPatch/releases/latest)，或[从源码构建](docs/development.md)。每次发布都附有 `SHA256SUMS.txt`，可用来[核对下载文件](docs/development.md#产物与核验)。
 
 | 选择 | 包含内容 | 适合谁 |
 | --- | --- | --- |
@@ -33,7 +33,7 @@
 
 ## 登录后会发生什么
 
-- 当前用户的登录任务直接启动约 **194 KiB** 的 C++ Core。零触发延时，无需加载 .NET 或 WinUI。实际启动顺序由 Windows 调度。
+- 当前用户的登录任务直接启动约 **200 KiB** 的 C++ Core。零触发延时，无需加载 .NET 或 WinUI。实际启动顺序由 Windows 调度。
 - 锁屏时等待解锁，按住修饰键或鼠标按钮时等待释放。普通交互桌面、Explorer 和微软拼音就绪后立即继续，无需等待输入空闲。
 - 仅在操作期间启用输入过滤，上限为 2 秒。若窗口、焦点或输入法不符合预期，Core 停止操作，只清理能确认属于本次执行的界面。
 - 面板的 **查看详情** 显示切换前后的模式、实际操作耗时、名称和退出检查。**运行诊断** 可单独核对当前环境、任务路径和上次调度结果。

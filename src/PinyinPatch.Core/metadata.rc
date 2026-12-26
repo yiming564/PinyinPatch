@@ -1,5 +1,7 @@
 #include <winver.h>
 
+1 ICON "Core.ico"
+
 #define PP_STRING_RAW(v) #v
 #define PP_STRING(v) PP_STRING_RAW(v)
 #ifdef PP_MAJOR

@@ -65,6 +65,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <Image Include="Core.ico" />
     <ResourceCompile Include="metadata.rc" />
     <ClInclude Include="compatibility.h" />
     <ClInclude Include="environment.h" />
