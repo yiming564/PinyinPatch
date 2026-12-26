@@ -30,7 +30,15 @@ feat(api)!: remove the legacy result format
 <a id="releasing-an-approved-version"></a>
 ## 发布获批版本
 
-1. 更新所有版本声明，把获批的日志条目放入带日期的章节，例如 `## 1.5.0 - YYYY-MM-DD`。顶部保留 `## Unreleased` 收录未发布或延期的变更。
-2. 复核[架构决策](adrs/README.md)，在索引填写第一次发布的版本，运行检查并复核发布差异。
-3. 将版本、更新日志和索引一起提交，例如 `chore(release): 1.5.0`。这条**发布提交**会冻结首次发布的 ADR。
-4. 仅当分支顶端是引入或推进项目 SemVer 的获批发布提交时才推送。发布标签必须指向该提交。后续开发保留在本地，直至下一次获批的版本变更。
+1. 仅在用户批准后，在根目录创建或更新 `VERSION`。文件只有一行 `X.Y.Z`，不带 `v`。面板与 Core 的产品版本、包名均取自该值。首次发布前不创建此文件，开发构建显示 `Unreleased`。
+2. 把获批的日志条目移到 `## X.Y.Z - YYYY-MM-DD` 章节，顶部保留 `## Unreleased`。在 [ADR 索引](adrs/README.md)填写首次发布的版本，检查是否还有未登记的决策。
+3. 运行 `./eng/Build.ps1 -Target Package`。复核程序属性、ZIP 内容、校验清单及[实机验收](development.md#可选的实机验证)结果。提交版本、更新日志和索引，标题必须为 `chore(release): X.Y.Z`。这条发布提交会冻结首次发布的 ADR。
+4. 确认工作区干净，用 `./eng/Verify-Release.ps1 -Tag vX.Y.Z` 检查发布提交。核对 `artifacts/release-notes.md`，确认内容对应本次变更。若发现问题，先在本地纠正并重新检查。
+5. 仅当分支顶端是引入或推进项目 SemVer 的获批发布提交，才可为该提交创建 `vX.Y.Z` 标签并推送分支和标签。先核对远端与推送目标，禁止强制覆盖已有发布。后续开发保留在本地，直至下一次获批的版本变更。
+6. 等待 GitHub Actions 完成。复查发布页的版本说明、两个 ZIP 及 `SHA256SUMS.txt`，下载后核对校验值。工作流失败时查看失败步骤，不要假定发布成功。
+
+## 自动检查
+
+- [Windows CI](../.github/workflows/ci.yml) 在主分支推送、拉取请求或手动触发时进行 x64 构建、非交互测试及打包，保存产物 14 天。
+- [发布工作流](../.github/workflows/release.yml) 只响应以 `v` 开头的标签。校验脚本核对版本格式、发布提交标题、版本和日志文件的改动、带日期的说明以及 ADR 索引。通过后重新构建和测试，使用 GitHub CLI 发布附件。
+- 自动检查无法代替用户授权。即使脚本通过，也要遵守上述审批流程。

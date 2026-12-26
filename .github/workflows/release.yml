@@ -1,0 +1,41 @@
+name: Publish approved release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check release commit, tag, version and changelog
+        shell: pwsh
+        run: ./eng/Verify-Release.ps1 -Tag $env:GITHUB_REF_NAME
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build, test and verify x64 packages
+        shell: pwsh
+        run: ./eng/Build.ps1 -Target Package
+      - name: Publish release and checksums
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $attachments = (Get-ChildItem -LiteralPath artifacts/packages -File).FullName
+          gh release create $tag --verify-tag --title "PinyinPatch $tag" --notes-file artifacts/release-notes.md @attachments
