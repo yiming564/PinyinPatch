@@ -24,16 +24,32 @@ jobs:
           gh release download "v$version" --repo $env:GITHUB_REPOSITORY --dir artifacts/release --pattern "PinyinPatch-Setup-v$version-win-x64.exe" --pattern SHA256SUMS.txt
           if ($LASTEXITCODE) { throw 'Cannot fetch the release.' }
       - name: Prepare WinGet on the disposable runner
-        shell: pwsh
+        shell: powershell
         run: |
-          if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue) -or
-              [version]((winget --version).TrimStart('v')) -lt [version]'1.28.0') {
-            Install-Module -Name Microsoft.WinGet.Client -RequiredVersion 1.30.320 -Repository PSGallery -Force -Scope CurrentUser
-            Import-Module Microsoft.WinGet.Client -RequiredVersion 1.30.320
-            Repair-WinGetPackageManager -AllUsers -Latest
+          # Server images may have only a partial, unregistered App Installer bundle.
+          # Provision Microsoft's signed x64 bundle instead of trying to repair the image.
+          $base = 'https://github.com/microsoft/winget-cli/releases/download/v1.30.320'
+          $bundle = 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
+          $assets = @{
+            'DesktopAppInstaller_Dependencies.zip' = '30201a7a84d2204ec2f22729794f86f726cde5c6f33437d1e54a2bc113b500a0'
+            $bundle = 'b2e5161a4e767b18965712a709ddb1b9c01e277a315deb0e125637fa2e627a3c'
           }
-          winget --version
-          if ($LASTEXITCODE) { throw 'WinGet is unavailable.' }
+          Set-Location -LiteralPath $env:RUNNER_TEMP
+          foreach ($file in $assets.Keys) {
+            curl.exe --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' --output $file "$base/$file"
+            if ($LASTEXITCODE) { throw "Cannot fetch $file." }
+            if ((Get-FileHash -LiteralPath $file).Hash -ne $assets[$file]) { throw "Invalid digest for $file." }
+          }
+          Expand-Archive -LiteralPath DesktopAppInstaller_Dependencies.zip -DestinationPath dependencies
+          $dependencies = @(Get-ChildItem -LiteralPath dependencies -Recurse -File |
+            Where-Object { $_.Extension -in '.appx', '.msix' -and $_.FullName -match '[\\/._-]x64[\\/._-]' } |
+            Select-Object -ExpandProperty FullName)
+          if (-not $dependencies.Count) { throw 'No x64 framework packages found.' }
+          Add-AppxPackage -Path (Resolve-Path $bundle).Path -DependencyPath $dependencies
+          $location = (Get-AppxPackage -Name Microsoft.DesktopAppInstaller).InstallLocation
+          $cli = Join-Path $location 'winget.exe'
+          if ((& $cli --version) -ne 'v1.30.320') { throw 'Unexpected WinGet version.' }
+          $location | Out-File -Append -Encoding utf8 -FilePath $env:GITHUB_PATH
       - name: Validate, install and remove the published build
         shell: pwsh
         run: |
