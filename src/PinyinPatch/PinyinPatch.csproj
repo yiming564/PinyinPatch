@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <WindowsPackageType>None</WindowsPackageType>
+    <UseWinUI>true</UseWinUI>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\PinyinPatch.ico</ApplicationIcon>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <DefaultLanguage>zh-CN</DefaultLanguage>
+    <Description>微软拼音窗口输入状态管理</Description>
+    <Product>PinyinPatch</Product>
+    <Company>PinyinPatch contributors</Company>
+    <InformationalVersion Condition="'$(Version)' == ''">Unreleased</InformationalVersion>
+    <GenerateAssemblyVersionAttribute Condition="'$(Version)' == ''">false</GenerateAssemblyVersionAttribute>
+    <GenerateAssemblyFileVersionAttribute Condition="'$(Version)' == ''">false</GenerateAssemblyFileVersionAttribute>
+  </PropertyGroup>
+  <!-- VS builds the native project first. The CLI script builds it with MSBuild separately. -->
+  <ItemGroup Condition="'$(MSBuildRuntimeType)' == 'Full'">
+    <ProjectReference Include="..\PinyinPatch.Core\PinyinPatch.Core.vcxproj"
+                      ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Update="Microsoft.NETCore.App" RuntimeFrameworkVersion="10.0.16" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <Content Include="Assets\Logo.png;Assets\PinyinPatch.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\PinyinPatch.Core\bin\x64\$(Configuration)\PinyinPatch.Core.exe"
+             Link="PinyinPatch.Core.exe" ExcludeFromSingleFile="true" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

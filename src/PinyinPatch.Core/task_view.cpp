@@ -254,7 +254,8 @@ bool TaskView::close() {
     const HWND target = focusWindow();
     if (!target || !trusted(list_.Get()) || (requested_ && !itemFocused()) ||
         !postKey(VK_ESCAPE, target)) return false;
-    const auto deadline = Clock::now() + 400ms;
+    // Explorer can keep the window visible through the end of its closing animation.
+    const auto deadline = Clock::now() + 750ms;
     while (guard_.active() && Clock::now() < deadline) {
         if (!interactiveDesktop() || !env_.shell.valid()) return false;
         if (GetForegroundWindow() != view_ && !visible(view_)) return true;

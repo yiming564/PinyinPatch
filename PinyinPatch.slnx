@@ -1,0 +1,17 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/PinyinPatch/PinyinPatch.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="src/PinyinPatch.Core/PinyinPatch.Core.vcxproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PinyinPatch.Core.Tests/PinyinPatch.Core.Tests.vcxproj" />
+    <Project Path="tests/PinyinPatch.Tests/PinyinPatch.Tests.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+  </Folder>
+</Solution>

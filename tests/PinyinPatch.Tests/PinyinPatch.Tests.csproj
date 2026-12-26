@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <!-- VS builds the native project first. The CLI script builds it with MSBuild separately. -->
+  <ItemGroup Condition="'$(MSBuildRuntimeType)' == 'Full'">
+    <ProjectReference Include="..\..\src\PinyinPatch.Core\PinyinPatch.Core.vcxproj"
+                      ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\PinyinPatch\Services\*.cs" Link="Services\%(Filename)%(Extension)" />
+    <Content Include="..\..\src\PinyinPatch.Core\bin\x64\$(Configuration)\PinyinPatch.Core.exe"
+             Link="PinyinPatch.Core.exe" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

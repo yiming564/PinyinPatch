@@ -1,0 +1,144 @@
+<Window
+    x:Class="PinyinPatch.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="PinyinPatch">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <UserControl>
+        <Grid x:Name="Root" RowDefinitions="Auto,*" Loaded="Root_Loaded">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup>
+                    <VisualState x:Name="NormalWidth">
+                        <VisualState.StateTriggers>
+                            <AdaptiveTrigger MinWindowWidth="540" />
+                        </VisualState.StateTriggers>
+                    </VisualState>
+                    <VisualState x:Name="CompactWidth">
+                        <VisualState.StateTriggers>
+                            <AdaptiveTrigger MinWindowWidth="0" />
+                        </VisualState.StateTriggers>
+                        <VisualState.Setters>
+                            <Setter Target="PageContent.Padding" Value="16,12,16,22" />
+                            <Setter Target="Brand.Width" Value="54" />
+                            <Setter Target="Brand.Height" Value="54" />
+                            <Setter Target="Heading.FontSize" Value="22" />
+                            <Setter Target="RunButton.(Grid.Row)" Value="1" />
+                            <Setter Target="RunButton.(Grid.Column)" Value="0" />
+                            <Setter Target="RunButton.(Grid.ColumnSpan)" Value="3" />
+                            <Setter Target="RunButton.HorizontalAlignment" Value="Stretch" />
+                            <Setter Target="RunButton.Margin" Value="0,14,0,0" />
+                            <Setter Target="StartupToggle.OnContent" Value="" />
+                            <Setter Target="StartupToggle.OffContent" Value="" />
+                            <Setter Target="StartupToggle.MinWidth" Value="44" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+
+            <Grid x:Name="DragRegion" Height="44" Background="Transparent">
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="16,0,0,0" VerticalAlignment="Center">
+                    <Image Source="ms-appx:///Assets/Logo.png" Height="18" Width="18" />
+                    <TextBlock Text="PinyinPatch" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto" HorizontalContentAlignment="Stretch">
+                <StackPanel x:Name="PageContent" MaxWidth="800" Padding="32,18,32,30" HorizontalAlignment="Stretch">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20" Margin="0,0,0,24">
+                        <Image x:Name="Brand" Width="80" Height="80" Source="ms-appx:///Assets/Logo.png"
+                               AutomationProperties.AccessibilityView="Raw" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
+                            <TextBlock x:Name="Heading" Text="窗口输入状态" Style="{ThemeResource TitleTextBlockStyle}"
+                                       AutomationProperties.HeadingLevel="Level1" TextWrapping="Wrap" />
+                            <TextBlock Text="让微软拼音记住每个窗口的中英文状态。"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Style="{StaticResource Card}">
+                        <Grid RowDefinitions="Auto,Auto">
+                            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="14" Padding="20">
+                                <Grid Width="32" Height="32" VerticalAlignment="Center">
+                                    <FontIcon x:Name="RunIcon" Glyph="&#xE823;" FontSize="25"
+                                              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <FontIcon x:Name="SuccessIcon" Glyph="&#xE930;" FontSize="28" Visibility="Collapsed"
+                                              Foreground="{ThemeResource SystemFillColorSuccessBrush}" />
+                                    <FontIcon x:Name="WarningIcon" Glyph="&#xEA39;" FontSize="26" Visibility="Collapsed"
+                                              Foreground="{ThemeResource SystemFillColorCautionBrush}" />
+                                    <ProgressRing x:Name="RunProgress" Width="28" Height="28" IsActive="False" />
+                                </Grid>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4"
+                                            AutomationProperties.LiveSetting="Polite">
+                                    <TextBlock x:Name="RunTitle" Text="正在读取最近结果" FontSize="17" FontWeight="SemiBold"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock x:Name="RunSubtitle" Style="{StaticResource SecondaryText}" />
+                                </StackPanel>
+                                <Button x:Name="RunButton" Grid.Column="2" Click="Run_Click"
+                                        Style="{StaticResource AccentButtonStyle}" Padding="20,10"
+                                        AutomationProperties.Name="手动运行一次" AutomationProperties.AutomationId="RunOnce">
+                                    <StackPanel Orientation="Horizontal" Spacing="9">
+                                        <FontIcon Glyph="&#xE768;" FontSize="14" />
+                                        <TextBlock x:Name="RunLabel" Text="运行一次" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                            <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
+                                    Padding="20,7,10,7" CornerRadius="0,0,8,8" MinHeight="48">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBlock VerticalAlignment="Center" Text="会短暂打开任务视图并暂停键鼠输入。"
+                                               Style="{StaticResource SecondaryText}" />
+                                    <HyperlinkButton x:Name="DetailsButton" Grid.Column="1" Content="查看详情"
+                                                     Click="Details_Click" Visibility="Collapsed" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <InfoBar x:Name="Notice" Margin="0,10,0,0" Severity="Warning" IsOpen="False" />
+
+                    <TextBlock Text="设置与帮助" Margin="0,24,0,10" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <StackPanel Spacing="6">
+                        <Border Style="{StaticResource Card}" Padding="18,14" MinHeight="76">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                                <FontIcon Glyph="&#xE7E8;" Width="24" FontSize="20" />
+                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                    <TextBlock Text="登录时自动运行" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="StartupDescription" Text="正在检查登录任务…" Style="{StaticResource SecondaryText}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="StartupToggle" Grid.Column="2" OnContent="开" OffContent="关"
+                                              IsEnabled="False" MinWidth="82" HorizontalAlignment="Right"
+                                              Toggled="Startup_Toggled" AutomationProperties.AutomationId="Logon"
+                                              AutomationProperties.Name="登录时自动运行" />
+                            </Grid>
+                        </Border>
+                        <Button x:Name="DiagnosticsButton" Click="Diagnostics_Click" Style="{StaticResource SettingsButton}"
+                                AutomationProperties.Name="运行诊断" AutomationProperties.AutomationId="Diagnostics">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                                <FontIcon Glyph="&#xE9D9;" Width="24" FontSize="20" />
+                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                    <TextBlock Text="运行诊断" TextWrapping="Wrap" />
+                                    <TextBlock Text="检查系统环境、微软拼音和登录任务。" Style="{StaticResource SecondaryText}" />
+                                </StackPanel>
+                                <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="AboutButton" Click="About_Click" Style="{StaticResource SettingsButton}" AutomationProperties.Name="关于 PinyinPatch">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                                <FontIcon Glyph="&#xE946;" Width="24" FontSize="20" />
+                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                    <TextBlock Text="关于 PinyinPatch" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="AboutDescription" Style="{StaticResource SecondaryText}" />
+                                </StackPanel>
+                                <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </UserControl>
+</Window>
