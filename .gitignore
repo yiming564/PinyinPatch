@@ -1,0 +1,13 @@
+/.vs/
+/.local/
+/artifacts/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+*.log
+.vscode/
+.idea/
+TestResults/
