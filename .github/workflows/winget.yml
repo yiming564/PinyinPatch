@@ -59,18 +59,35 @@ jobs:
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\yiming564.PinyinPatch_is1'
           $target = "$env:LOCALAPPDATA\Programs\PinyinPatch"
           if ((Test-Path $target) -or (Test-Path $key)) { throw 'Expected a clean runner.' }
+          function Invoke-WinGetTest([string] $Action, [string[]] $Options) {
+            $log = "$env:RUNNER_TEMP\PinyinPatch-$Action"
+            $arguments = @($Action) + $Options + @('--silent', '--disable-interactivity', '--log', ('"{0}.log"' -f $log))
+            $process = Start-Process -FilePath (Get-Command winget.exe).Source -ArgumentList $arguments `
+              -WindowStyle Hidden -PassThru -RedirectStandardOutput "$log.out" -RedirectStandardError "$log.err"
+            $finished = $process.WaitForExit(120000)
+            Get-Content -LiteralPath "$log.out", "$log.err" -Tail 30
+            if (!$finished -or $process.ExitCode) {
+              Get-Process -Name winget,PinyinPatch*,unins*,smartscreen -ErrorAction SilentlyContinue |
+                Select-Object Name, MainWindowTitle, Responding | Format-Table | Out-Host
+              $diagnostics = "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir"
+              Get-ChildItem -LiteralPath $diagnostics -Filter 'WinGet-*.log' -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 1 |
+                Select-String -Pattern 'Starting: |Installer args:|Installer failed' | ForEach-Object Line
+              if (Test-Path "$log.log") { Get-Content -LiteralPath "$log.log" -Tail 24 }
+              if (!$finished) { throw "WinGet $Action timed out." }
+              throw "WinGet $Action failed with exit code $($process.ExitCode)."
+            }
+          }
           # This opt-in is confined to a new GitHub-hosted VM. Keep all hash and malware checks enabled.
           winget settings --enable LocalManifestFiles
           if ($LASTEXITCODE) { throw 'Cannot test local manifests on this runner.' }
           try {
-            winget install --manifest $manifests --silent --disable-interactivity
-            if ($LASTEXITCODE) { throw 'Installation failed.' }
+            Invoke-WinGetTest install @('--manifest', $manifests, '--scope', 'user')
             if ((Get-ItemPropertyValue -Path $key -Name DisplayVersion) -ne $version) { throw 'Unexpected ARP version.' }
             foreach ($name in 'PinyinPatch.exe', 'PinyinPatch.Core.exe') {
               if ((Get-Item -LiteralPath "$target\$name").VersionInfo.ProductVersion -ne $version) { throw "Unexpected $name." }
             }
-            winget uninstall --product-code yiming564.PinyinPatch_is1 --exact --source winget --silent --disable-interactivity
-            if ($LASTEXITCODE) { throw 'Uninstall failed.' }
+            Invoke-WinGetTest uninstall @('--product-code', 'yiming564.PinyinPatch_is1', '--exact', '--source', 'winget')
             $timer = [Diagnostics.Stopwatch]::StartNew()
             while ((Test-Path $target) -and $timer.Elapsed.TotalSeconds -lt 15) { Start-Sleep -Milliseconds 200 }
             if ((Test-Path $target) -or (Test-Path $key)) { throw 'Uninstall left package files or registration.' }
