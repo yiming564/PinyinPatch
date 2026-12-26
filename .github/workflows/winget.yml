@@ -2,12 +2,23 @@ name: Verify published WinGet package
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Preflight checks download and setup separately. Manifest and community require winget install.'
+        required: true
+        type: choice
+        default: manifest
+        options:
+          - preflight
+          - manifest
+          - community
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    name: Verify (${{ inputs.mode }})
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -52,6 +63,8 @@ jobs:
           $location | Out-File -Append -Encoding utf8 -FilePath $env:GITHUB_PATH
       - name: Validate, install and remove the published build
         shell: pwsh
+        env:
+          TEST_MODE: ${{ inputs.mode }}
         run: |
           ./eng/New-WinGetManifest.ps1 -PackageDirectory artifacts/release -RequireValidation
           $version = (Get-Content -Raw VERSION).Trim()
@@ -69,6 +82,16 @@ jobs:
             if (!$finished -or $process.ExitCode) {
               Get-Process -Name winget,PinyinPatch*,unins*,smartscreen -ErrorAction SilentlyContinue |
                 Select-Object Name, MainWindowTitle, Responding | Format-Table | Out-Host
+              if (!$finished -and $process.MainWindowHandle) {
+                # Read only WinGet's own dialog. Windows PowerShell includes the UI Automation assemblies.
+                powershell.exe -NoProfile -NonInteractive -Command {
+                  param([int] $OwnerId)
+                  Add-Type -AssemblyName UIAutomationClient
+                  $window = [Windows.Automation.AutomationElement]::FromHandle((Get-Process -Id $OwnerId).MainWindowHandle)
+                  $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) |
+                    ForEach-Object { $_.Current.Name } | Where-Object { $_ -and $_.Length -lt 200 } | Select-Object -First 16
+                } -Args $process.Id
+              }
               $diagnostics = "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir"
               Get-ChildItem -LiteralPath $diagnostics -Filter 'WinGet-*.log' -ErrorAction SilentlyContinue |
                 Sort-Object LastWriteTime -Descending | Select-Object -First 1 |
@@ -78,21 +101,45 @@ jobs:
               throw "WinGet $Action failed with exit code $($process.ExitCode)."
             }
           }
-          # This opt-in is confined to a new GitHub-hosted VM. Keep all hash and malware checks enabled.
-          winget settings --enable LocalManifestFiles
-          if ($LASTEXITCODE) { throw 'Cannot test local manifests on this runner.' }
+          # A local manifest can require confirmation from Windows before setup starts.
+          # Neither install test falls back to preflight. Never dismiss a prompt on the runner.
+          $mode = $env:TEST_MODE
+          if ($mode -notin 'preflight','manifest','community') { throw 'Invalid test mode.' }
+          if ($mode -ne 'community') {
+            winget settings --enable LocalManifestFiles
+            if ($LASTEXITCODE) { throw 'Cannot test local manifests on this runner.' }
+          }
           try {
-            Invoke-WinGetTest install @('--manifest', $manifests, '--scope', 'user')
+            if ($mode -eq 'preflight') {
+              $destination = Join-Path $PWD 'artifacts/download'
+              winget download --manifest $manifests --scope user --download-directory $destination --disable-interactivity
+              if ($LASTEXITCODE) { throw 'WinGet download failed.' }
+              $downloads = @(Get-ChildItem -LiteralPath $destination -Recurse -File -Filter *.exe)
+              $setup = (Resolve-Path "artifacts/release/PinyinPatch-Setup-v$version-win-x64.exe").Path
+              if ($downloads.Count -ne 1 -or (Get-FileHash $downloads[0].FullName).Hash -ne (Get-FileHash $setup).Hash) {
+                throw 'WinGet and GitHub Release installers differ.'
+              }
+              Write-Host 'WinGet download matches the release. Testing the release installer independently.'
+              $process = Start-Process -FilePath $setup -WindowStyle Hidden -PassThru `
+                -ArgumentList '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+              if (!$process.WaitForExit(120000) -or $process.ExitCode) { throw 'Silent setup failed.' }
+            } elseif ($mode -eq 'manifest') {
+              Invoke-WinGetTest install @('--manifest', $manifests, '--scope', 'user')
+            } else {
+              Invoke-WinGetTest install @('--id', 'yiming564.PinyinPatch', '--exact', '--source', 'winget', '--scope', 'user', '--version', $version)
+            }
             if ((Get-ItemPropertyValue -Path $key -Name DisplayVersion) -ne $version) { throw 'Unexpected ARP version.' }
             foreach ($name in 'PinyinPatch.exe', 'PinyinPatch.Core.exe') {
               if ((Get-Item -LiteralPath "$target\$name").VersionInfo.ProductVersion -ne $version) { throw "Unexpected $name." }
             }
+            Write-Host "Verified both executables and uninstall registration for $version."
             Invoke-WinGetTest uninstall @('--product-code', 'yiming564.PinyinPatch_is1', '--exact', '--source', 'winget')
             $timer = [Diagnostics.Stopwatch]::StartNew()
             while ((Test-Path $target) -and $timer.Elapsed.TotalSeconds -lt 15) { Start-Sleep -Milliseconds 200 }
             if ((Test-Path $target) -or (Test-Path $key)) { throw 'Uninstall left package files or registration.' }
+            Write-Host "WinGet uninstall passed ($mode)."
           } finally {
-            winget settings --disable LocalManifestFiles
+            if ($mode -ne 'community') { winget settings --disable LocalManifestFiles }
           }
       - name: Save the tested manifest set
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
