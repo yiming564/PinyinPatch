@@ -1,0 +1,39 @@
+name: 运行问题
+description: 报告窗口输入状态、登录任务或管理面板异常
+title: "[问题] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先阅读[故障排查](https://github.com/yiming564/PinyinPatch/blob/main/docs/troubleshooting.md)。
+        请勿提交账户名、个人目录、输入内容或含其他窗口缩略图的任务视图截图。
+  - type: dropdown
+    id: entry
+    attributes:
+      label: 在哪个环节遇到问题？
+      options:
+        - 登录时自动运行
+        - 在面板中手动运行
+        - 直接运行 Core
+        - 面板或自启动管理
+        - 构建或其他
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 如何复现？
+      description: 请说明使用的应用、切换步骤，以及期望结果与实际结果。
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 系统与诊断信息
+      description: 运行诊断 → 复制诊断。若面板打不开，请填写 Windows 内部版本、程序版本、输入法和错误码。粘贴前请检查内容。
+      render: text
+  - type: textarea
+    id: context
+    attributes:
+      label: 其他线索
+      description: 例如任务视图按钮是否可见，是否在系统更新后出现，手动运行与登录自动运行是否有差异。
