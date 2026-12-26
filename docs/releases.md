@@ -42,16 +42,23 @@ feat(api)!: remove the legacy result format
 
 GitHub Release 发布后，使用该版的标签和已上传附件。安装程序可能包含构建时间等信息，同一份源码本地重编的摘要不能代替正式附件的摘要。不要修改已发布附件来迎合清单。
 
+0.2.0 标签的工作流依赖旧版托管镜像，验收时使用发布后修复的 main。工作流根据目标分支或标签中的 `VERSION` 选择附件。复测 0.2.0 时请先确认 main 仍指向该版本，详见[实测记录](plans/distribution.md)。
+
 ```powershell
 $version = (Get-Content -Raw VERSION).Trim()
 $dir = "artifacts/github-v$version"
 gh release download "v$version" --dir $dir
 ./eng/New-WinGetManifest.ps1 -PackageDirectory $dir -RequireValidation
-gh workflow run winget.yml --ref "v$version"
+$ref = if ($version -eq '0.2.0') { 'main' } else { "v$version" }
+gh workflow run winget.yml --ref $ref -f mode=preflight
+gh workflow run winget.yml --ref $ref -f mode=manifest
 ```
 
 1. 本地脚本在验证文件版本、名称和 SHA-256 后渲染三个模板。检查 URL、安装范围、卸载标识以及 [WinGet 校验结果](https://learn.microsoft.com/windows/package-manager/package/repository)。
-2. [WinGet 实测工作流](../.github/workflows/winget.yml) 使用一次性 GitHub 托管 Windows 环境。仅在测试机上临时启用本地清单安装，使用 WinGet 从发布页安装，检查两个 EXE 及系统卸载条目，再按产品标识移除。保留经验证的三个文件。日常使用无需在个人电脑上启用本地清单。
+2. [WinGet 实测工作流](../.github/workflows/winget.yml) 运行在一次性 GitHub 托管的 Windows 环境中，校验微软发布的 WinGet 客户端和依赖。测试机临时启用本地清单，仅限前两种模式。每项成功测试都核对两个 EXE 版本及系统卸载条目，按产品标识卸载，再保留经验证的三份清单。日常使用无需在个人电脑上启用本地清单。
+   - `preflight` 分步验证。用 `winget download --manifest` 下载，确认下载文件与正式附件的 SHA-256 一致，再独立静默安装正式附件。该结果只说明下载、安装程序和卸载分别通过。
+   - `manifest` 为默认模式。要求 `winget install --manifest` 直接安装成功。若 Windows 提示需要桌面交互，无人值守测试会超时，记录诊断并保留失败结果。不要自动确认提示或关闭系统保护。
+   - `community` 用于社区源同步后。在对应版本的工作流中指定 `-f mode=community`，从 `winget` 源按包标识和版本执行安装。此模式无需启用本地清单。
 3. 获准提交时，先检查目标仓库是否已有同版本或待审核 PR，再把 `artifacts/winget/manifests/y/yiming564/PinyinPatch/<版本>/` 下的三个 YAML 文件按原有相对层级放入 `microsoft/winget-pkgs` 的分支，只提交对应版本的清单。按[首次提交清单](https://github.com/microsoft/winget-pkgs/blob/master/doc/FirstContribution.md)核对，保持每个 PR 一个版本。若需要签署 CLA，由贡献者本人处理。
 4. 分别确认 PR 审核结果和 `winget show --id yiming564.PinyinPatch --exact --source winget` 返回的版本。PR 创建、审核合并和客户端可用是不同阶段。
 
