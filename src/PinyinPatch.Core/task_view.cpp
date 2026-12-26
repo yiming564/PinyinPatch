@@ -8,10 +8,12 @@
 
 namespace pp {
 namespace {
-bool visible(HWND window) {
+// A failed DWM query proves neither that Task View is open nor that it closed.
+bool visibilityConfirmed(HWND window, bool expected) {
+    if (!IsWindowVisible(window)) return !expected;
     DWORD cloaked = 0;
-    return IsWindowVisible(window) &&
-           SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && !cloaked;
+    return SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
+           (cloaked == 0) == expected;
 }
 
 ComPtr<IUIAutomationCondition> idCondition(IUIAutomation* automation, const wchar_t* name) {
@@ -74,10 +76,10 @@ bool TaskView::prepare() {
 
 bool TaskView::contextValid() const {
     if (!guard_.active() || !interactiveDesktop() || !env_.shell.valid()) return false;
-    if (!view_) return true;
+    if (!view_) return guard_.active();
     return view_ == GetForegroundWindow() && windowProcess(view_) == env_.shell.pid &&
            GetWindowThreadProcessId(view_, nullptr) == thread_ &&
-           classIs(view_, compat::taskViewClass) && visible(view_);
+           classIs(view_, compat::taskViewClass) && visibilityConfirmed(view_, true) && guard_.active();
 }
 
 HWND TaskView::focusWindow() const {
@@ -89,11 +91,13 @@ HWND TaskView::focusWindow() const {
     return info.hwndFocus;
 }
 
-bool TaskView::postKey(UINT key, HWND target) const {
+bool TaskView::postKey(UINT key, HWND target) {
     if (!target || focusWindow() != target || !guard_.active()) return false;
     const LPARAM bits = 1 | (MapVirtualKeyW(key, MAPVK_VK_TO_VSC) << 16);
-    return PostMessageW(target, WM_KEYDOWN, key, bits) &&
-           PostMessageW(target, WM_KEYUP, key, bits | 0xc0000000);
+    if (!PostMessageW(target, WM_KEYDOWN, key, bits)) return false;
+    // F2 may enter edit mode even if posting the matching key-up fails.
+    if (key == VK_F2) requested_ = true;
+    return PostMessageW(target, WM_KEYUP, key, bits | 0xc0000000) != FALSE;
 }
 
 bool TaskView::trusted(IUIAutomationElement* element) const {
@@ -134,7 +138,7 @@ bool TaskView::editorFocused() const {
     if (!hasId(editor.Get(), compat::renameBox) || !hasType(editor.Get(), UIA_EditControlTypeId))
         return false;
     ComPtr<IUIAutomationTreeWalker> walker;
-    if (FAILED(automation_->get_RawViewWalker(&walker))) return false;
+    if (FAILED(automation_->get_RawViewWalker(&walker)) || !walker) return false;
     Element current = editor;
     for (int depth = 0; depth < 8; ++depth) {
         Element parent;
@@ -165,13 +169,14 @@ Code TaskView::open() {
         request.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
         request.lpFile = compat::taskViewUri;
         request.nShow = SW_SHOWNORMAL;
+        if (!contextValid() || env_.shell.viewInForeground()) return Code::contextChanged;
         if (!ShellExecuteExW(&request)) return Code::openFailed;
     }
 
     const bool opened = until(850ms, [&] {
         const auto candidate = GetForegroundWindow();
         if (!candidate || candidate == previous || windowProcess(candidate) != env_.shell.pid) return false;
-        if (!classIs(candidate, compat::taskViewClass) || !visible(candidate)) return false;
+        if (!classIs(candidate, compat::taskViewClass) || !visibilityConfirmed(candidate, true)) return false;
         Element root, list;
         if (FAILED(automation_->ElementFromHandle(candidate, &root)) || !trusted(root.Get()) ||
             FAILED(root->FindFirst(TreeScope_Descendants, listCondition_.Get(), &list)) ||
@@ -198,7 +203,6 @@ Code TaskView::select() {
 Code TaskView::beginRename() {
     const auto target = focusWindow();
     if (!target || !itemFocused() || !postKey(VK_F2, target)) return Code::focusFailed;
-    requested_ = true;
     const auto ok = until(300ms, [&] { return editorFocused() && focusWindow(); });
     return ok ? Code::ok : Code::renameFailed;
 }
@@ -211,7 +215,7 @@ Code TaskView::toggle(Result& result) {
     const auto send = [&](WPARAM command, LPARAM value, DWORD_PTR& reply) {
         if (!ime || !classIs(ime, compat::imeClass) || windowProcess(ime) != env_.shell.pid ||
             GetWindowThreadProcessId(ime, nullptr) != thread_ ||
-            ImmGetDefaultIMEWnd(target) != ime || target != focusWindow()) return false;
+            ImmGetDefaultIMEWnd(target) != ime || target != focusWindow() || !guard_.active()) return false;
         return SendMessageTimeoutW(ime, WM_IME_CONTROL, command, value,
             SMTO_ABORTIFHUNG | SMTO_BLOCK | SMTO_ERRORONEXIT, 100, &reply) != 0;
     };
@@ -226,9 +230,10 @@ Code TaskView::toggle(Result& result) {
     result.before = static_cast<int>(reply);
     const auto next = oppositeMode(result.before);
     if (!next || reply > INT_MAX) return Code::unsupportedMode;
-    if (!editorFocused() || !env_.pinyin(thread_) || !send(compat::getOpen, 0, reply) || reply != 1 ||
+    if (!env_.pinyin(thread_) || !editorFocused() || !send(compat::getOpen, 0, reply) || reply != 1 ||
         !send(compat::getConversion, 0, reply) || reply != static_cast<DWORD_PTR>(result.before))
         return Code::contextChanged;
+    if (!editorFocused()) return Code::contextChanged;
     if (!send(compat::setConversion, *next, reply) || reply != 0) return Code::writeFailed;
     if (!until(150ms, [&] {
         if (!send(compat::getConversion, 0, reply)) return false;
@@ -258,7 +263,7 @@ bool TaskView::close() {
     const auto deadline = Clock::now() + 750ms;
     while (guard_.active() && Clock::now() < deadline) {
         if (!interactiveDesktop() || !env_.shell.valid()) return false;
-        if (GetForegroundWindow() != view_ && !visible(view_)) return true;
+        if (GetForegroundWindow() != view_ && visibilityConfirmed(view_, false)) return true;
         Sleep(5);
     }
     return false;

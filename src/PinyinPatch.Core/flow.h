@@ -20,6 +20,25 @@ constexpr bool retryStartup(Code code) {
     return code == Code::shellUnavailable || code == Code::pinyinUnavailable || code == Code::taskViewActive;
 }
 
+constexpr Clock::duration startupBudget(Source source) {
+    return source == Source::logon ? 60s : 3s;
+}
+
+template<class Probe, class Waiter>
+Code awaitReady(Probe& probe, Waiter& waiter, Clock::duration& remaining) {
+    for (;;) {
+        const auto started = waiter.now();
+        const auto ready = probe.readiness();
+        if (waitWithoutLimit(ready)) {
+            waiter.wait(ready == Code::controlsHeld ? 10 : 500);
+            continue;
+        }
+        if (!retryStartup(ready) || remaining <= 0ms) return ready;
+        waiter.wait(50);
+        remaining -= waiter.now() - started;
+    }
+}
+
 // Once F2 is posted, try to cancel even if entering the editor or the IME request failed.
 // The target revalidates ownership before every action, including cleanup.
 template<class Target>

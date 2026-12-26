@@ -1,6 +1,7 @@
 #include "flow.h"
 
 #include <cstdlib>
+#include <vector>
 
 using namespace pp;
 
@@ -59,6 +60,54 @@ void require(bool value, const char* label) {
         std::exit(EXIT_FAILURE);
     }
 }
+struct FakeDesktop {
+    std::vector<Code> states;
+    size_t index = 0;
+    Clock::time_point time{};
+
+    Code readiness() {
+        require(index < states.size(), "no extra probes");
+        return states[index++];
+    }
+
+    Clock::time_point now() const { return time; }
+    void wait(DWORD ms) { time += std::chrono::milliseconds(ms); }
+};
+
+void testReadiness() {
+    FakeDesktop available{{Code::ok}};
+    auto budget = startupBudget(Source::logon);
+    require(awaitReady(available, available, budget) == Code::ok &&
+            available.now() == Clock::time_point{}, "no delay on a ready desktop");
+
+    FakeDesktop session;
+    session.states.push_back(Code::shellUnavailable);
+    session.states.insert(session.states.end(), 43200, Code::desktopUnavailable);
+    session.states.insert(session.states.end(), 7000, Code::controlsHeld);
+    session.states.push_back(Code::pinyinUnavailable);
+    session.states.push_back(Code::taskViewActive);
+    session.states.push_back(Code::ok);
+    require(awaitReady(session, session, budget) == Code::ok, "resume after unlock and release");
+    require(session.now().time_since_epoch() == 6h + 70s + 150ms && budget == 60s - 150ms,
+            "exclude all locked and held time from startup budget");
+
+    FakeDesktop manual;
+    manual.states.assign(61, Code::pinyinUnavailable);
+    budget = startupBudget(Source::manual);
+    require(awaitReady(manual, manual, budget) == Code::pinyinUnavailable &&
+            manual.now().time_since_epoch() == 3s, "manual startup timeout");
+
+    FakeDesktop logon;
+    logon.states.assign(1201, Code::shellUnavailable);
+    budget = startupBudget(Source::logon);
+    require(awaitReady(logon, logon, budget) == Code::shellUnavailable &&
+            logon.now().time_since_epoch() == 60s, "logon startup timeout");
+
+    FakeDesktop terminal{{Code::unsupportedWindows}};
+    budget = startupBudget(Source::manual);
+    require(awaitReady(terminal, terminal, budget) == Code::unsupportedWindows &&
+            terminal.now() == Clock::time_point{}, "no wait on an unsupported OS");
+}
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -74,6 +123,7 @@ int wmain(int argc, wchar_t** argv) {
     static_assert(retryStartup(Code::shellUnavailable) && retryStartup(Code::pinyinUnavailable));
     static_assert(!retryStartup(Code::writeFailed) && !retryStartup(Code::unsupportedWindows));
 
+    testReadiness();
     constexpr auto full = "open select rename toggle cancel close";
     const auto verify = [](Code failure, const char* steps, bool name, bool closed) {
         FakeTarget target;
@@ -100,6 +150,6 @@ int wmain(int argc, wchar_t** argv) {
     Result result;
     require(applyPatch(stuck, result) == Code::verificationFailed, "reject unchanged conversion mode");
     require(stuck.steps == full && result.nameVerified && result.viewClosed, "cleanup after invalid readback");
-    puts("PASS: Core readiness, conversion modes and 11 control-flow scenarios.");
+    puts("PASS: 5 readiness scenarios, conversion modes and 11 control-flow scenarios.");
     return 0;
 }

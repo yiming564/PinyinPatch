@@ -37,8 +37,8 @@ bool explorerProcess(DWORD pid) {
     wchar_t actual[MAX_PATH]{}, expected[MAX_PATH]{};
     DWORD count = static_cast<DWORD>(std::size(actual));
     const UINT length = GetWindowsDirectoryW(expected, MAX_PATH);
-    return process && length && length + std::size(compat::explorer) <= MAX_PATH &&
-           !wcscat_s(expected, compat::explorer) &&
+    if (length == 0 || length > MAX_PATH - std::size(compat::explorer)) return false;
+    return process && wcscat_s(expected, compat::explorer) == 0 &&
            QueryFullProcessImageNameW(process.get(), 0, actual, &count) &&
            _wcsicmp(actual, expected) == 0;
 }
@@ -126,11 +126,11 @@ bool Environment::pinyin(DWORD targetThread) {
 Code Environment::readiness() {
     if (!supportedWindows()) return Code::unsupportedWindows;
     if (!interactiveDesktop()) return Code::desktopUnavailable;
+    if (controlsHeld()) return Code::controlsHeld;
     shell = Shell::current();
     if (!shell.pid) return Code::shellUnavailable;
     if (shell.viewInForeground()) return Code::taskViewActive;
     if (!pinyin()) return Code::pinyinUnavailable;
-    if (controlsHeld()) return Code::controlsHeld;
     return Code::ok;
 }
 } // namespace pp

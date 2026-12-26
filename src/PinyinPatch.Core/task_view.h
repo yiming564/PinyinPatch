@@ -24,7 +24,7 @@ public:
 private:
     bool contextValid() const;
     HWND focusWindow() const;
-    bool postKey(UINT key, HWND target) const;
+    bool postKey(UINT key, HWND target);
     bool same(IUIAutomationElement* a, IUIAutomationElement* b) const;
     bool trusted(IUIAutomationElement* element) const;
     bool itemFocused() const;

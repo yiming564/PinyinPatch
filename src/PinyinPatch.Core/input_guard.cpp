@@ -16,13 +16,19 @@ LRESULT CALLBACK InputGuard::filter(int n, WPARAM w, LPARAM l) noexcept {
 void InputGuard::pump(Result initial) noexcept {
     MSG message{};
     PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+    // Never make a potentially blocking WTS call while hooks are installed.
+    if (!interactiveDesktop()) {
+        status_ = Code::desktopUnavailable;
+        SetEvent(ready_.get());
+        return;
+    }
+    if (WaitForSingleObject(stop_.get(), 0) != WAIT_TIMEOUT) return;
     owner_ = this;
     const auto module = GetModuleHandleW(nullptr);
     const auto keyboard = SetWindowsHookExW(WH_KEYBOARD_LL, filter, module, 0);
     const auto mouse = keyboard ? SetWindowsHookExW(WH_MOUSE_LL, filter, module, 0) : nullptr;
     if (mouse) {
-        if (!interactiveDesktop()) status_ = Code::desktopUnavailable;
-        else if (controlsHeld()) status_ = Code::controlsHeld;
+        if (controlsHeld()) status_ = Code::controlsHeld;
         else {
             until_ = Clock::now() + limit;
             armed_ = true;
@@ -42,6 +48,10 @@ void InputGuard::pump(Result initial) noexcept {
     }
 
     armed_ = false;
+    if (status_ == Code::ok) {
+        const auto duration = elapsed(until_ - limit);
+        activeTime_ = duration < limit ? duration : limit;
+    }
     if (mouse) UnhookWindowsHookEx(mouse);
     if (keyboard) UnhookWindowsHookEx(keyboard);
     owner_ = nullptr;

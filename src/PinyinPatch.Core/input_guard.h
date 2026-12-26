@@ -13,6 +13,8 @@ public:
     void stop() noexcept;
     ~InputGuard() { stop(); }
     bool active() const noexcept;
+    // Read only after stop() has joined the message thread.
+    std::chrono::milliseconds activeTime() const noexcept { return activeTime_; }
 
 private:
     static constexpr auto limit = 2000ms;
@@ -26,5 +28,6 @@ private:
     Code status_ = Code::guardFailed;
     std::atomic<bool> armed_{false};
     Clock::time_point until_{};
+    std::chrono::milliseconds activeTime_{};
 };
 } // namespace pp

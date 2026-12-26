@@ -23,6 +23,8 @@ bool parse(Source& source) {
 
 class SessionWait {
 public:
+    static Clock::time_point now() { return Clock::now(); }
+
     void wait(DWORD ms) {
         if (!window_) {
             window_ = CreateWindowExW(0, L"STATIC", nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr);
@@ -45,36 +47,25 @@ private:
 Code run(Result& result) {
     Environment env;
     SessionWait waiter;
-    auto remaining = result.source == Source::logon ? 60000ms : 3000ms;
+    auto remaining = startupBudget(result.source);
     for (;;) {
         result.stage = "readiness";
-        const auto checkedAt = Clock::now();
-        const auto ready = env.readiness();
-        if (result.source == Source::check) return ready;
-        if (waitWithoutLimit(ready)) {
-            waiter.wait(ready == Code::controlsHeld ? 10 : 500);
-            continue;
-        }
-        if (ready != Code::ok) {
-            if (!retryStartup(ready) || remaining <= 0ms) return ready;
-            waiter.wait(50);
-            remaining -= elapsed(checkedAt);
-            continue;
-        }
+        if (result.source == Source::check) return env.readiness();
+        const auto ready = awaitReady(env, waiter, remaining);
+        if (ready != Code::ok) return ready;
 
         result.stage = "prepare";
         InputGuard guard;
         TaskView view(env, guard);
         if (!view.prepare()) return Code::automationUnavailable;
         result.stage = "guard";
-        const auto start = Clock::now();
         const auto status = guard.start(result);
         if (waitWithoutLimit(status)) continue;
         if (status != Code::ok) return status;
         const auto code = applyPatch(view, result);
         const bool expired = !guard.active();
         guard.stop();
-        result.activeMs = elapsed(start).count();
+        result.activeMs = guard.activeTime().count();
         if (!interactiveDesktop() && result.before < 0 && !view.renameRequested()) continue;
         return expired ? Code::timedOut : code;
     }
@@ -82,7 +73,7 @@ Code run(Result& result) {
 } // namespace
 } // namespace pp
 
-int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int) {
     using namespace pp;
     Result result;
     Handle instance;
