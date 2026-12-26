@@ -14,6 +14,16 @@ bool visible(HWND window) {
            SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && !cloaked;
 }
 
+ComPtr<IUIAutomationCondition> idCondition(IUIAutomation* automation, const wchar_t* name) {
+    VARIANT id{};
+    id.vt = VT_BSTR;
+    id.bstrVal = SysAllocString(name);
+    ComPtr<IUIAutomationCondition> condition;
+    if (id.bstrVal) automation->CreatePropertyCondition(UIA_AutomationIdPropertyId, id, &condition);
+    VariantClear(&id);
+    return condition;
+}
+
 bool hasId(IUIAutomationElement* element, const wchar_t* id) {
     BSTR value = nullptr;
     const bool match = element && SUCCEEDED(element->get_CurrentAutomationId(&value)) && value &&
@@ -39,15 +49,27 @@ std::wstring nameOf(IUIAutomationElement* element) {
 bool TaskView::prepare() {
     if (FAILED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER,
                                 IID_PPV_ARGS(&automation_))) ||
+        // A scheduled process cannot rely on UIA's implicit foreground transfer. Focus only
+        // the verified desktop item ourselves, after Explorer has opened Task View.
+        FAILED(automation_->put_AutoSetFocus(FALSE)) ||
         FAILED(automation_->put_ConnectionTimeout(250)) ||
         FAILED(automation_->put_TransactionTimeout(250))) return false;
-    VARIANT id{};
-    id.vt = VT_BSTR;
-    id.bstrVal = SysAllocString(compat::desktopList);
-    const HRESULT hr = id.bstrVal ? automation_->CreatePropertyCondition(UIA_AutomationIdPropertyId, id,
-                                                                        &listCondition_) : E_OUTOFMEMORY;
-    VariantClear(&id);
-    return SUCCEEDED(hr);
+    listCondition_ = idCondition(automation_.Get(), compat::desktopList);
+    if (!listCondition_) return false;
+
+    // Prefer Explorer's own taskbar action. Resolving it before filtering shortens the pause.
+    taskbar_ = FindWindowW(compat::taskbarClass, nullptr);
+    const auto condition = idCondition(automation_.Get(), compat::taskViewButton);
+    Element bar, button;
+    BOOL enabled = FALSE;
+    if (condition && windowProcess(taskbar_) == env_.shell.pid &&
+        SUCCEEDED(automation_->ElementFromHandle(taskbar_, &bar)) && trusted(bar.Get()) &&
+        SUCCEEDED(bar->FindFirst(TreeScope_Descendants, condition.Get(), &button)) && trusted(button.Get()) &&
+        SUCCEEDED(button->get_CurrentIsEnabled(&enabled)) && enabled &&
+        SUCCEEDED(button->GetCurrentPatternAs(UIA_TogglePatternId, IID_PPV_ARGS(&toggle_))) && toggle_) {
+        button_ = button;
+    }
+    return true;
 }
 
 bool TaskView::contextValid() const {
@@ -128,11 +150,23 @@ Code TaskView::open() {
     const auto previous = GetForegroundWindow();
     if (env_.shell.viewInForeground()) return Code::taskViewActive;
 
-    SHELLEXECUTEINFOW request{sizeof(request)};
-    request.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
-    request.lpFile = compat::taskViewUri;
-    request.nShow = SW_SHOWNORMAL;
-    if (!ShellExecuteExW(&request)) return Code::openFailed;
+    if (button_) {
+        ToggleState state{};
+        if (!trusted(button_.Get()) || !hasId(button_.Get(), compat::taskViewButton) ||
+            FAILED(toggle_->get_CurrentToggleState(&state))) return Code::contextChanged;
+        if (state != ToggleState_Off) return Code::taskViewActive;
+        if (taskbar_ != FindWindowW(compat::taskbarClass, nullptr) || !contextValid() ||
+            env_.shell.viewInForeground()) return Code::contextChanged;
+        if (FAILED(toggle_->Toggle())) return Code::openFailed;
+    } else {
+        // No taskbar control (e.g. hidden by the user). Never issue two toggle requests:
+        // a late first request could otherwise close the very view we need to validate.
+        SHELLEXECUTEINFOW request{sizeof(request)};
+        request.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC;
+        request.lpFile = compat::taskViewUri;
+        request.nShow = SW_SHOWNORMAL;
+        if (!ShellExecuteExW(&request)) return Code::openFailed;
+    }
 
     const bool opened = until(850ms, [&] {
         const auto candidate = GetForegroundWindow();

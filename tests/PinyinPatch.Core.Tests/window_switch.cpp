@@ -139,13 +139,31 @@ int windowSwitchTest() {
         puts("INCONCLUSIVE: could not initialize A in English.");
         return 2;
     }
-    for (int i = 1; i <= 5; ++i) {
-        const auto b = right.activate() ? right.ime(compat::getConversion) : -1;
-        const auto a = left.activate() ? left.ime(compat::getConversion) : -1;
-        printf("Round %d: B=%d A=%d\n", i, b, a);
-        if (a < 0 || b < 0) return 2;
-        if (b != compat::chinese || a != 0) return 1;
+    struct Samples { int immediate, settled; };
+    const auto observe = [](const Window& target) -> Samples {
+        if (!target.activate()) return {-1, -1};
+        const int first = target.ime(compat::getConversion);
+        // WM_SETFOCUS can precede TSF synchronization. Sample again after two frames
+        // regardless of the first value. Never write a mode during the measurements.
+        const auto start = Clock::now();
+        do {
+            dispatch();
+            Sleep(1);
+        } while (elapsed(start) < 34ms);
+        return {first, target.ime(compat::getConversion)};
+    };
+    int transients = 0;
+    int failures = 0;
+    for (int i = 1; i <= 10; ++i) {
+        const auto b = observe(right);
+        const auto a = observe(left);
+        printf("Round %2d: B=%d -> %d, A=%d -> %d\n", i, b.immediate, b.settled, a.immediate, a.settled);
+        if (a.immediate < 0 || b.immediate < 0 || a.settled < 0 || b.settled < 0) return 2;
+        if (b.settled != compat::chinese || a.settled != 0) ++failures;
+        else if (b.immediate != compat::chinese || a.immediate != 0) ++transients;
     }
-    puts("PASS: independent modes survived five foreground round-trips.");
+    printf("10 round-trips: %d transient differences, %d persistent differences.\n", transients, failures);
+    if (failures > 0) return 1;
+    puts("PASS: both apps retained the assigned modes after focus settled.");
     return 0;
 }

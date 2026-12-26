@@ -44,6 +44,12 @@
 | 22 / 23 / 24 | 无法确认已取消重命名 / 名称不一致 / 无法确认任务视图已关闭 |
 | 25 / 26 | 意外错误 / 输入法未打开 |
 
+## 任务视图如何打开
+
+优先在已校验的 Explorer 主任务栏内定位 `TaskViewButton`，确认开关处于关闭状态后调用 UI Automation 的 Toggle 模式。禁用 UIA 的隐式聚焦，仅在目标桌面项已确认时显式聚焦。任务栏无此控件时回退到 ShellExecuteEx 打开同一个 Shell CLSID。一次运行最多请求打开一次，避免延迟到达的第二次切换关掉第一个操作刚打开的视图。
+
+本机直接运行时 Shell CLSID 有效，但任务计划程序在后台调用时曾返回成功却没有出现任务视图。遇到退出码 14，可先在 Windows 设置的“个性化 → 任务栏”中显示任务视图按钮。Core 不会修改用户的任务栏设置。
+
 ## 兼容性依据
 
 [兼容性常量](../src/PinyinPatch.Core/compatibility.h)包括 Shell CLSID、窗口类、UIA 标识、微软拼音配置和 IME 子命令。微软列出了[输入配置标识](https://learn.microsoft.com/windows-hardware/manufacture/desktop/default-input-locales-for-windows-language-packs)。[GetActiveProfile](https://learn.microsoft.com/windows/win32/api/msctf/nf-msctf-itfinputprocessorprofilemgr-getactiveprofile) 提供调用方的配置，因此写入前还要比较目标线程键盘布局，排除无法区分的同布局中文输入服务，并确认 [IME 窗口](https://learn.microsoft.com/windows/win32/api/imm/nf-imm-immgetdefaultimewnd)与焦点属于同一 Explorer 进程、线程。

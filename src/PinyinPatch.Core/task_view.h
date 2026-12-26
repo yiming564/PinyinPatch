@@ -47,6 +47,9 @@ private:
     const InputGuard& guard_;
     ComPtr<IUIAutomation2> automation_;
     ComPtr<IUIAutomationCondition> listCondition_;
+    HWND taskbar_ = nullptr;
+    Element button_;
+    ComPtr<IUIAutomationTogglePattern> toggle_;
     HWND view_ = nullptr;
     DWORD thread_ = 0;
     Element list_;

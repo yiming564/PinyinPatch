@@ -5,6 +5,7 @@
 namespace pp::compat {
 // These identifiers are observations of Windows 11, not a Shell API contract.
 inline constexpr wchar_t taskViewUri[] = L"shell:::{3080F90E-D7AD-11D9-BD98-0000947B0257}";
+inline constexpr wchar_t taskViewButton[] = L"TaskViewButton";
 inline constexpr wchar_t taskViewClass[] = L"XamlExplorerHostIslandWindow";
 inline constexpr wchar_t inputSiteClass[] = L"Windows.UI.Input.InputSite.WindowClass";
 inline constexpr wchar_t imeClass[] = L"IME";
