@@ -6,6 +6,7 @@
 | --- | --- |
 | [产品需求与验收](specs/pinyinpatch.md) | 现象、用户期望、边界与可观察的结果 |
 | [实施记录](plans/pinyinpatch.md) | 跟踪进度、实测证据和待检查项目 |
+| [Core 调用约定](core.md) | 命令行、JSON 协议、错误码与安全边界 |
 | [架构决策](adrs/README.md) | 记录影响后续维护的技术选择 |
 | [版本发布](releases.md) | Git 提交、版本审批和推送规则 |
 | [更新日志](../CHANGELOG.md#unreleased) | 面向用户记录变更 |
