@@ -5,17 +5,18 @@ PackageLocale: zh-CN
 Publisher: yiming564
 PublisherUrl: https://github.com/yiming564
 PublisherSupportUrl: https://github.com/yiming564/PinyinPatch/issues
-PackageName: PinyinPatch
+PackageName: 拼好英 · PinyinPatch
 PackageUrl: https://github.com/yiming564/PinyinPatch
 License: MIT
 LicenseUrl: https://github.com/yiming564/PinyinPatch/blob/v@VERSION@/LICENSE
-ShortDescription: 帮助 Windows 11 微软拼音在切换窗口时记住各自的中英文输入状态。
-Description: PinyinPatch 在用户登录后执行一次输入法初始化，完成后立即退出。中文管理面板支持手动运行、管理登录任务、故障诊断和检查更新。
+ShortDescription: 修复 Windows 11 新版微软拼音切换窗口时重置中英文状态的问题。
+Description: 拼好英在登录后自动完成一次输入法切换，随后退出，无需常驻。安装时可选择位置、自启动和快捷方式。面板支持手动运行、查看结果、排查问题和检查更新。
 Tags:
 - ime
 - microsoft-pinyin
 - pinyin
 - 中文输入法
+- 拼好英
 ReleaseNotesUrl: https://github.com/yiming564/PinyinPatch/releases/tag/v@VERSION@
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0

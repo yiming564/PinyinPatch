@@ -11,13 +11,11 @@ InstallModes:
 - silentWithProgress
 UpgradeBehavior: install
 RepairBehavior: installer
-UnsupportedArguments:
-- location
 UnsupportedOSArchitectures:
 - arm64
 ProductCode: yiming564.PinyinPatch_is1
 AppsAndFeaturesEntries:
-- DisplayName: PinyinPatch
+- DisplayName: 拼好英 · PinyinPatch
   Publisher: yiming564
   ProductCode: yiming564.PinyinPatch_is1
 Installers:
