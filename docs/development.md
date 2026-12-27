@@ -37,7 +37,7 @@ Visual Studio 中打开 [PinyinPatch.slnx](../PinyinPatch.slnx)，选择 x64。�
 | [原生测试](../tests/PinyinPatch.Core.Tests/) | 模拟时间、桌面及失败步骤，覆盖等待、模式白名单和清理路径。另有显式启用的双进程窗口测试 |
 | [托管测试](../tests/PinyinPatch.Tests/) | 直接编译面板服务源码，测试任务 XML 变体、协议、结果文件和 Core 进程。真实注册需要显式参数 |
 | [工程脚本](../eng/) | 构建、打包、验证发布和生成图标。图标资源已提交，正常构建不用重画 |
-| [分发](../installer/) | Inno Setup 脚本定义当前用户安装和卸载，WinGet 模板引用同一安装程序。身份、迁移和升级边界见 [ADR-0003](adrs/0003-distribution.md) |
+| [分发](../installer/) | Inno Setup 脚本定义当前用户安装和卸载，WinGet 模板引用同一安装程序。分发方式见 [ADR-0003](adrs/0003-distribution.md)，选项与升级规则见 [ADR-0004](adrs/0004-install-options.md) |
 
 ## 产物与核验
 
@@ -53,6 +53,20 @@ Get-ChildItem -File -Path ./PinyinPatch*.zip, ./PinyinPatch-Setup-*.exe | Get-Fi
 Get-Content -LiteralPath ./SHA256SUMS.txt
 ```
 
+## 安装命令行选项
+
+在交互式向导中可以修改首次安装的位置，分别选择是否登录时自动运行、创建桌面和开始菜单快捷方式。静默安装沿用相同的选项，但不会在安装完成后打开面板。
+
+| 参数 | 作用 |
+| --- | --- |
+| `/DIR="D:\Apps\PinyinPatch"` | 首次安装时指定可写的本地新目录或空目录。升级时不能用它迁移路径 |
+| `/TASKS="startup,desktopicon,startmenu"` | 明确选择三项，分别对应登录任务、桌面和开始菜单快捷方式。指定子集时，未列出的可选项关闭 |
+| `/TASKS=""` | 关闭全部三项 |
+| `/MERGETASKS="!startup"` | 关闭自启动，其他选项使用当前默认值 |
+| `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` | 静默运行，适合与上述参数组合使用 |
+
+不指定任务参数时，首次安装默认全选，升级时读取当前状态。安装器不会用命令行选项接管其他副本的登录任务。完整语法见 [Inno Setup 命令行参数](https://jrsoftware.org/inno-setup/documentation/topic_setupcmdline.htm)。
+
 ## 验证安装与更新
 
 ```powershell
@@ -62,7 +76,9 @@ Get-Content -LiteralPath ./SHA256SUMS.txt
 & ./tests/PinyinPatch.Tests/bin/x64/Release/net10.0-windows/PinyinPatch.Tests.exe --check-github
 ```
 
-安装测试重新编译带随机名称的测试版，使用隔离的当前用户目录、快捷方式和卸载条目。同一份程序内容搭配两个安装器版本，验证安装、升级、修复、阻止降级、卸载和文件摘要。`-TestTasks` 额外注册并清理禁用的同名测试任务，检查本安装任务会被移除，其他路径与来源会被保留。无需改动实际登录任务。测试日志留在 `artifacts/installer-tests/`，可能包含本地路径。
+安装测试重新编译带随机名称的测试版，隔离安装目录、快捷方式、卸载条目和任务名。相同的程序搭配两个安装器版本，验证自选路径、选项组合、升级、修复、拒绝降级和改路径、卸载及文件摘要。测试日志留在 `artifacts/installer-tests/`，可能包含本地路径。
+
+默认测试关闭登录选项。`-TestTasks` 额外注册、检查并移除测试任务。安装器创建的任务由面板实际使用的 `StartupTask.Read()` 校验，测试不会主动执行任务。另用指向便携版或来源不同的禁用任务验证冲突保护。测试期间请勿注销，结束后确认没有带测试后缀的任务。CI 和发布流程都运行完整测试。
 
 普通测试通过模拟 HTTP 响应覆盖更新检查，不请求 GitHub。`--check-github` 显式访问[最新正式版接口](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)，不打开浏览器。面板以 10 秒为请求超时、512 KiB 为响应上限，不跟随重定向。只接受 `v主版本.次版本.修订号` 的正式发布，自行构造对应的项目发布链接。
 

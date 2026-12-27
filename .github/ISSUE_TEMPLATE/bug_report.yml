@@ -1,5 +1,5 @@
 name: 运行问题
-description: 报告窗口输入状态、登录任务或管理面板异常
+description: 反馈拼好英的安装、窗口切换、自启动或面板问题
 title: "[问题] "
 body:
   - type: markdown
@@ -25,7 +25,7 @@ body:
     id: steps
     attributes:
       label: 如何复现？
-      description: 请说明使用的应用、切换步骤，以及期望结果与实际结果。
+      description: 请说明使用的是安装版、WinGet 还是便携版。若与切换窗口有关，请写明应用、切换步骤、复现频率和实际结果。
     validations:
       required: true
   - type: textarea
