@@ -179,17 +179,20 @@ end;
 
 function OwnsLink(const Path, Directory: String): Boolean;
 var
-  Shell, Link: Variant;
+  Shell, Folder, Item, Link: Variant;
 begin
   Result := False;
   if (Directory = '') or not FileExists(Path) then exit;
   try
-    Shell := CreateOleObject('WScript.Shell');
-    Link := Shell.CreateShortcut(Path);
-    Result := (CompareText(Link.TargetPath, AddBackslash(Directory) + 'PinyinPatch.exe') = 0)
+    // The WSH shortcut reader loses characters outside the system code page.
+    Shell := CreateOleObject('Shell.Application');
+    Folder := Shell.NameSpace(ExtractFileDir(Path));
+    Item := Folder.ParseName(ExtractFileName(Path));
+    Link := Item.GetLink;
+    Result := (CompareText(Link.Path, AddBackslash(Directory) + 'PinyinPatch.exe') = 0)
               and (Link.Arguments = '');
   except
-    Log('Leaving an unreadable shortcut untouched.');
+    Log('Leaving an unreadable shortcut untouched: ' + GetExceptionMessage);
   end;
 end;
 

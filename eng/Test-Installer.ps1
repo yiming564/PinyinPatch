@@ -41,9 +41,11 @@ function Invoke-Setup([string] $Exe, [string] $Label, [switch] $ShouldFail, [swi
 function Assert-Link([string] $Path, [bool] $Expected) {
     if ((Test-Path -LiteralPath $Path) -ne $Expected) { throw "Unexpected shortcut state: $Path" }
     if (!$Expected) { return }
-    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($Path)
-    if ($link.TargetPath -ne "$target\PinyinPatch.exe" -or $link.WorkingDirectory -ne $target -or $link.Arguments) {
-        throw "Invalid shortcut: $Path"
+    $shell = New-Object -ComObject Shell.Application
+    $item = $shell.NameSpace([IO.Path]::GetDirectoryName($Path)).ParseName([IO.Path]::GetFileName($Path))
+    $link = $item.GetLink
+    if ($link.Path -ne "$target\PinyinPatch.exe" -or $link.WorkingDirectory -ne $target -or $link.Arguments) {
+        throw "Invalid shortcut: $Path (target='$($link.Path)', working directory='$($link.WorkingDirectory)', expected='$target')."
     }
 }
 
@@ -160,7 +162,7 @@ try {
     Assert-Task $false
     Write-Host 'PASS: fresh defaults, upgrade, repair, task selection, downgrade and relocation guards.'
 
-    $target = Join-Path $work '自定义路径 & Test'
+    $target = Join-Path $work '自定义路径 & Test 🧪'
     $uninstaller = Join-Path $target 'unins000.exe'
     $directory = '/DIR="{0}"' -f $target
     New-Item -ItemType Directory -Path $target | Out-Null
@@ -180,6 +182,10 @@ try {
     Invoke-Setup $current 'custom-options' -Options $options
     Assert-Installed $version $false $true
     Assert-Task $true
+    # Check a filename outside common ANSI code pages even on a Chinese OS.
+    $fixture = Join-Path $work '拼好英 🧪.lnk'
+    Copy-Item -LiteralPath $desktop -Destination $fixture
+    Assert-Link $fixture $true
     Invoke-Setup $uninstaller 'custom-remove'
     Assert-Uninstalled -PreExistingDirectory
     Assert-Task $false
@@ -188,9 +194,8 @@ try {
     $target = $defaultTarget
     $uninstaller = Join-Path $target 'unins000.exe'
     # A shortcut can point at another program even if its file name matches.
-    $foreign = (New-Object -ComObject WScript.Shell).CreateShortcut($desktop)
-    $foreign.TargetPath = Join-Path $payload 'PinyinPatch.exe'
-    $foreign.Save()
+    Copy-Item -LiteralPath $fixture -Destination $desktop
+    Remove-Item -LiteralPath $fixture
     $foreignHash = (Get-FileHash -LiteralPath $desktop).Hash
     try {
         Invoke-Setup $current 'foreign-link' -Options '/TASKS="desktopicon"'
