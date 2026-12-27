@@ -32,7 +32,7 @@ public sealed partial class MainWindow : Window
         Root.ActualThemeChanged += (_, _) => ApplyCaptionTheme();
         ApplyCaptionTheme();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "PinyinPatch.ico"));
-        AboutDescription.Text = $"{VersionText}  ·  检查更新";
+        AboutDescription.Text = $"{VersionText}  ·  检查更新  ·  GitHub";
         PositionWindow();
         Activated += async (_, args) =>
         {
@@ -112,11 +112,11 @@ public sealed partial class MainWindow : Window
         syncing = false;
         StartupDescription.Text = state.Health switch
         {
-            TaskHealth.Ready => "仅当前用户。登录时运行一次，不打开面板。",
-            TaskHealth.OtherCopy => "登录任务指向其他位置，可在“运行诊断”中切换。",
-            TaskHealth.Absent when !File.Exists(CoreClient.Executable) => "缺少 Core，请重新安装或完整解压后再启用。",
-            TaskHealth.Absent => "仅当前用户。运行结束后自动退出。",
-            TaskHealth.Repairable => "登录任务需要修复，请打开“运行诊断”。",
+            TaskHealth.Ready => "登录后运行一次，不打开面板。",
+            TaskHealth.OtherCopy => "登录任务指向另一份拼好英。可在“运行诊断”中切换。",
+            TaskHealth.Absent when !File.Exists(CoreClient.Executable) => "找不到 Core。请重新安装或完整解压便携包。",
+            TaskHealth.Absent => "仅当前账户生效，运行后自动退出。",
+            TaskHealth.Repairable => "请在“运行诊断”中修复登录任务。",
             TaskHealth.Conflict => state.Detail,
             _ => "无法读取登录任务，请打开“运行诊断”。"
         };
@@ -133,12 +133,12 @@ public sealed partial class MainWindow : Window
         DetailsButton.Visibility = result == null ? Visibility.Collapsed : Visibility.Visible;
         RunTitle.Text = result?.Code switch
         {
-            0 => "上次初始化成功",
-            null when error != null => "无法读取上次结果",
+            0 => "上次运行成功",
+            null when error != null => "无法读取上次运行结果",
             null => "尚未运行",
-            _ => $"上次初始化未完成（{result.Code}）"
+            _ => $"上次运行未完成（{result.Code}）"
         };
-        RunSubtitle.Text = result != null ? RunText.Summary(result) : error ?? "登录后运行一次即可，无需保持面板打开。";
+        RunSubtitle.Text = result != null ? RunText.Summary(result) : error ?? "选中新版微软拼音，点击“运行一次”试试。";
     }
 
     private void SetBusy(bool value)
@@ -162,8 +162,8 @@ public sealed partial class MainWindow : Window
         SetBusy(true);
         Notice.IsOpen = false;
         RunIcon.Visibility = SuccessIcon.Visibility = WarningIcon.Visibility = DetailsButton.Visibility = Visibility.Collapsed;
-        RunTitle.Text = "正在初始化";
-        RunSubtitle.Text = "请松开修饰键和鼠标按钮，完成后会自动恢复输入。";
+        RunTitle.Text = "正在初始化微软拼音";
+        RunSubtitle.Text = "请松开修饰键和鼠标按钮，稍后会自动恢复输入。";
         RunLabel.Text = "运行中";
         RunProgress.IsActive = true;
         try
@@ -173,7 +173,7 @@ public sealed partial class MainWindow : Window
             if (result.Code == 3) ShowRun(last);
             else ShowRun(result);
             if (result.Code != 0) Warn(RunText.Reason(result.Code));
-            else if (!result.Saved) Warn("本次初始化成功，但无法保存结果。请检查本地数据目录的写入权限。");
+            else if (!result.Saved) Warn("运行成功，但未能保存结果。请检查本地数据目录的写入权限。");
         }
         catch (Exception ex)
         {

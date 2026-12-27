@@ -37,7 +37,7 @@ internal sealed class StartupTask
         try { task = folder.GetTask(name); }
         catch (Exception e) when (e.HResult == unchecked((int)0x80070002))
         {
-            return new(TaskHealth.Absent, "未启用自启动。仍可随时手动运行。");
+            return new(TaskHealth.Absent, "未开启“登录时自动运行”。你仍可在面板中手动运行。");
         }
         StartupState state = definition.Inspect((string)task.Xml, (bool)task.Enabled, File.Exists(command));
         if (state.Health == TaskHealth.Conflict) return state;

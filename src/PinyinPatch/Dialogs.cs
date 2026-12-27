@@ -47,14 +47,14 @@ public sealed partial class MainWindow
         {
             var body = new StackPanel { Spacing = 16 };
             Section(body, RunText.Source(run), $"{run.FinishedUtc.LocalDateTime:yyyy-MM-dd HH:mm:ss}  ·  " +
-                $"共 {RunText.Duration(run.DurationMs)}，操作耗时 {RunText.Duration(run.ActiveMs)}");
+                $"实际操作 {RunText.Duration(run.ActiveMs)}，含等待共 {RunText.Duration(run.DurationMs)}");
             Section(body, "输入模式", $"{RunText.Mode(run.ModeBefore)}  →  {RunText.Mode(run.ModeAfter)}");
-            Section(body, "任务视图", $"{(run.NameVerified ? "桌面名称未变" : "未确认桌面名称")}，" +
-                (run.ViewClosed ? "已退出任务视图。" : "未确认任务视图是否关闭。"));
+            Section(body, "任务视图", $"{(run.NameVerified ? "桌面名称未变" : "未能核对桌面名称")}，" +
+                (run.ViewClosed ? "已退出任务视图。" : "未能确认任务视图是否关闭。"));
             Section(body, $"退出码 {run.Code}  ·  {run.Stage}", run.Code == 0
-                ? "已验证输入模式切换。可在两个应用中分别切到中、英文，再快速切换窗口检查效果。"
+                ? "已确认输入模式切换成功。试着在两个窗口分别选中文和英文，来回切换，看看各自的状态是否保留。"
                 : RunText.Reason(run.Code));
-            await Dialog("最近运行详情", body).ShowAsync();
+            await Dialog("上次运行详情", body).ShowAsync();
         }
         catch (Exception ex) { if (!closed) Warn(RunText.Error(ex)); }
         finally { SetBusy(false); }
@@ -71,8 +71,8 @@ public sealed partial class MainWindow
             try
             {
                 var result = await CoreClient.ExecuteAsync(check: true);
-                probe = result.Code == 0 ? "Core 可用，交互桌面、资源管理器和微软拼音已就绪。"
-                    : $"检查码 {result.Code}。{RunText.Reason(result.Code)}";
+                probe = result.Code == 0 ? "Core 运行正常。桌面、资源管理器和微软拼音已就绪。"
+                    : $"检查未通过（{result.Code}）。{RunText.Reason(result.Code)}";
             }
             catch (Exception ex) { probe = RunText.Error(ex); }
             var state = await scheduler;
@@ -86,7 +86,7 @@ public sealed partial class MainWindow
             string label = state.Health switch
             {
                 TaskHealth.Ready => "配置正确",
-                TaskHealth.OtherCopy => "其他位置",
+                TaskHealth.OtherCopy => "使用其他副本",
                 TaskHealth.Absent => "未启用",
                 TaskHealth.Repairable => "需要修复",
                 TaskHealth.Conflict => "名称冲突",
@@ -95,8 +95,8 @@ public sealed partial class MainWindow
             Section(body, $"登录任务  ·  {label}", state.Detail);
             if (state.Health is TaskHealth.Ready or TaskHealth.Repairable or TaskHealth.OtherCopy)
                 Section(body, "上次调度", RunText.TaskRun(state));
-            if (state.RegisteredCore is { } oldPath) Section(body, "登录任务中的 Core", oldPath);
-            Section(body, "本程序的 Core", CoreClient.Executable);
+            if (state.RegisteredCore is { } oldPath) Section(body, "登录时使用的 Core", oldPath);
+            Section(body, "当前面板使用的 Core", CoreClient.Executable);
             var dialog = Dialog("运行诊断", body);
             if (state.Health == TaskHealth.Repairable && File.Exists(CoreClient.Executable))
                 dialog.PrimaryButtonText = "修复并启用";
@@ -109,7 +109,7 @@ public sealed partial class MainWindow
                 var data = new DataPackage();
                 // Never copy account names or absolute file paths into a bug report.
                 var recent = last is null ? "无" : $"{last.Source}, {last.Stage}, {last.Code}, {last.DurationMs} ms";
-                data.SetText($"PinyinPatch  ·  {system}\n{probe}\n登录任务：{label}\n{state.Detail}\n" +
+                data.SetText($"{Title}  ·  {system}\n{probe}\n登录任务：{label}\n{state.Detail}\n" +
                              $"上次调度：{RunText.TaskRun(state)}\n最近运行：{recent}");
                 try
                 {
@@ -132,23 +132,27 @@ public sealed partial class MainWindow
         SetBusy(true);
         try
         {
-            var body = new StackPanel { Spacing = 16 };
-            Section(body, $"{VersionText}  ·  Windows 11 x64", "在任务视图的桌面重命名框中切换一次微软拼音，" +
-                "随后取消重命名。效果取决于系统版本，通常持续到下次重启。");
-            Section(body, "本地运行", "仅在初始化期间短暂过滤输入，不记录按键和桌面名称。" +
-                "只在本机保存最近一次结果，关闭面板后无需常驻。");
-            Section(body, "MIT 许可证", "© 2026 yiming564 和 PinyinPatch 贡献者");
-            body.Children.Add(new HyperlinkButton
+            var body = new StackPanel { Spacing = 14 };
+            Section(body, $"{VersionText}  ·  Windows 11 x64  ·  MIT 许可证",
+                "拼好英通过任务视图切换一次微软拼音的中英文模式，让各个窗口保留自己的输入状态。通常一次就能用到下次重启。");
+            Section(body, "贡献者", "yiming564");
+            var star = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            star.Children.Add(new FontIcon { Glyph = "\uE734", FontSize = 16 });
+            star.Children.Add(new TextBlock { Text = "去 GitHub 给拼好英点个 Star" });
+            var project = new HyperlinkButton
             {
-                Content = "在 GitHub 查看项目和使用说明",
+                Content = star,
                 NavigateUri = new Uri("https://github.com/yiming564/PinyinPatch"),
-                Padding = new Thickness(0, 4, 0, 4)
-            });
-            var dialog = Dialog("关于 PinyinPatch", body);
+                Padding = new Thickness(0, 6, 0, 6)
+            };
+            AutomationProperties.SetName(project, "打开拼好英的 GitHub 项目页，给项目点个 Star");
+            AutomationProperties.SetAutomationId(project, "GitHubStar");
+            body.Children.Add(project);
+            var dialog = Dialog(Title, body);
             dialog.PrimaryButtonText = "检查更新";
             var status = new TextBlock
             {
-                Text = "仅在检查更新时连接 GitHub，不会自动下载或安装。",
+                Text = "只在点击“检查更新”时查询 GitHub，不会自动下载安装包。",
                 Style = (Style)Application.Current.Resources["SecondaryText"]
             };
             AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
@@ -175,7 +179,7 @@ public sealed partial class MainWindow
                 dialog.IsPrimaryButtonEnabled = false;
                 release.Visibility = Visibility.Collapsed;
                 progress.Visibility = Visibility.Visible;
-                status.Text = "正在检查 GitHub 最新稳定版…";
+                status.Text = "正在查询 GitHub 上的最新稳定版…";
                 var token = lifetime.Token;
                 try
                 {

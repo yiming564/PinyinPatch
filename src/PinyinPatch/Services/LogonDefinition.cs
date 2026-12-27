@@ -26,7 +26,7 @@ internal sealed class LogonDefinition(string sid, string account, string executa
             new XElement(Ns + "RegistrationInfo",
                 new XElement(Ns + "Author", "PinyinPatch"),
                 new XElement(Ns + "Source", Source),
-                new XElement(Ns + "Description", "当前用户登录时初始化微软拼音，完成后立即退出。")),
+                new XElement(Ns + "Description", "登录 Windows 时初始化微软拼音，完成后立即退出。")),
             new XElement(Ns + "Triggers", new XElement(Ns + "LogonTrigger",
                 new XElement(Ns + "Enabled", true),
                 new XElement(Ns + "UserId", sid),
@@ -81,7 +81,7 @@ internal sealed class LogonDefinition(string sid, string account, string executa
         if (actions?.Elements().Count() == 1 && registered is not null &&
             !executable.Equals(registered, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(Path.GetFileName(registered), "PinyinPatch.Core.exe", StringComparison.OrdinalIgnoreCase))
-            return new(TaskHealth.OtherCopy, "登录任务指向其他位置。切换后，登录时将改用本程序的 Core。",
+            return new(TaskHealth.OtherCopy, "登录任务指向另一份拼好英。请核对下方路径，切换后将使用当前面板所在目录的 Core。",
                 enabled, RegisteredCore: registered);
         if (!coreExists) return Repair("当前目录缺少 Core，请重新安装或解压完整的程序包。");
         if (!enabled) return Repair("登录任务已在任务计划程序中被禁用。");
@@ -112,6 +112,6 @@ internal sealed class LogonDefinition(string sid, string account, string executa
             Get("MultipleInstancesPolicy") is not (null or "IgnoreNew") || Get("Priority") != "4" ||
             !Zero(Get("ExecutionTimeLimit")))
             return Repair("电源、空闲、执行时限或其他调度条件与预期不符。");
-        return new(TaskHealth.Ready, "当前用户登录时直接启动 Core，无延迟，使用电池时也会运行。", true);
+        return new(TaskHealth.Ready, "登录时直接启动 Core，未设置延迟。使用电池时也会运行。", true);
     }
 }

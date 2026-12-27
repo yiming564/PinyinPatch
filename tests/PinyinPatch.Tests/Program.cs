@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Principal;
 using System.Text.Json;
 using System.Xml.Linq;
+using PinyinPatch;
 using PinyinPatch.Services;
 
 internal static partial class Program
@@ -84,6 +85,11 @@ internal static partial class Program
             """;
         Expect(RunResult.Parse(json, 0).ModeAfter == 0, "English");
         Expect(RunResult.Parse(json.Replace("manual", "logon")).Source == "logon", "Logon");
+        var afterUnlock = RunResult.Parse(json) with { Source = "logon", DurationMs = 195000 };
+        Expect(RunText.Summary(afterUnlock).EndsWith("实际操作 465 毫秒", StringComparison.Ordinal),
+            "A successful logon summary excludes the wait for unlock");
+        Expect(RunText.Summary(afterUnlock with { Code = 5, ActiveMs = 0 }).EndsWith("总耗时 3 分 15 秒", StringComparison.Ordinal),
+            "An unsuccessful run still shows elapsed time");
         Invalid(() => RunResult.Parse(json, 2));
         Invalid(() => RunResult.Parse(json.Replace("1025", "0")));
         Invalid(() => RunResult.Parse(json.Replace("472", "100")));
@@ -195,6 +201,14 @@ internal static partial class Program
     {
         if (args is ["--scheduler" or "--scheduler-run", var command])
             await TestScheduler(command, args[0] == "--scheduler-run");
+        else if (args is ["--check-installer-task", var exe, var suffix] &&
+            System.Text.RegularExpressions.Regex.IsMatch(suffix, @"\A-Test-[0-9a-f]{12}\z"))
+        {
+            // Read exactly what the installer registered through the panel's production code.
+            var state = new StartupTask(Path.GetFullPath(exe), suffix).Read();
+            Console.WriteLine($"Installer task: {state.Health} {state.Detail}");
+            Expect(state is { Health: TaskHealth.Ready, Enabled: true, Running: false }, "Installer task");
+        }
         else if (args is ["--check-github"])
         {
             var result = await UpdateChecker.CheckAsync(null, CancellationToken.None);

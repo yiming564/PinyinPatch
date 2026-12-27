@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\src\PinyinPatch\Services\*.cs" Link="Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\PinyinPatch\RunText.cs" Link="RunText.cs" />
     <Content Include="..\..\src\PinyinPatch.Core\bin\x64\$(Configuration)\PinyinPatch.Core.exe"
              Link="PinyinPatch.Core.exe" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

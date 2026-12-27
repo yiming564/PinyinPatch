@@ -22,9 +22,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <DefaultLanguage>zh-CN</DefaultLanguage>
-    <Description>微软拼音窗口输入状态管理</Description>
-    <Product>PinyinPatch</Product>
-    <Company>PinyinPatch contributors</Company>
+    <Description>拼好英 · PinyinPatch 管理面板</Description>
+    <Product>拼好英 · PinyinPatch</Product>
+    <AssemblyTitle>$(Product)</AssemblyTitle>
+    <Company>yiming564</Company>
     <InformationalVersion Condition="'$(Version)' == ''">Unreleased</InformationalVersion>
     <GenerateAssemblyVersionAttribute Condition="'$(Version)' == ''">false</GenerateAssemblyVersionAttribute>
     <GenerateAssemblyFileVersionAttribute Condition="'$(Version)' == ''">false</GenerateAssemblyFileVersionAttribute>
